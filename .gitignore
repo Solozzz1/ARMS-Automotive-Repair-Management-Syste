@@ -7,4 +7,5 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 *.sqlite
+backend/.e2e-sqlite-path
 data/

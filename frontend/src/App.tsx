@@ -1,14 +1,50 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import heroImg from './assets/hero.png'
 import './App.css'
 
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000'
+
 function App() {
   const [count, setCount] = useState(0)
+  const [apiHealth, setApiHealth] = useState<
+    { status: string; service: string } | 'loading' | 'error'
+  >('loading')
+
+  useEffect(() => {
+    let cancelled = false
+    const url = `${apiBaseUrl.replace(/\/$/, '')}/health`
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        return res.json() as Promise<{ status: string; service: string }>
+      })
+      .then((data) => {
+        if (!cancelled) setApiHealth(data)
+      })
+      .catch(() => {
+        if (!cancelled) setApiHealth('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <>
+      <p className="api-status" role="status">
+        {apiHealth === 'loading' && <>Checking API…</>}
+        {apiHealth === 'error' && (
+          <>
+            API unreachable at <code>{apiBaseUrl}</code> — start the backend (
+            <code>npm run dev:backend</code> from the repo root).
+          </>
+        )}
+        {apiHealth !== 'loading' &&
+          apiHealth !== 'error' &&
+          `API: ${apiHealth.service} (${apiHealth.status})`}
+      </p>
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />

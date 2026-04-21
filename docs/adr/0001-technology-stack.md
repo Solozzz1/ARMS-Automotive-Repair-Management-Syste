@@ -12,7 +12,7 @@ ARMS must integrate workshop operations, inventory, billing, and reporting acros
 
 - **Backend:** Node.js with **NestJS** (modular HTTP API, dependency injection, testability).
 - **Frontend:** **React** SPA (role-based UX, responsive web for the initial release).
-- **Database:** **SQLite** as the system of record via TypeORM and **`better-sqlite3`**, with migration-managed schema evolution. Connection settings use **`SQLITE_PATH`** from the environment (see `.env.example`).
+- **Database:** **SQLite** as the system of record via TypeORM and **`sql.js`** (no native Node addon; avoids ABI mismatches across Node versions), with migration-managed schema evolution. Connection settings use **`SQLITE_PATH`** from the environment (see `.env.example`).
 
 ## Consequences
 

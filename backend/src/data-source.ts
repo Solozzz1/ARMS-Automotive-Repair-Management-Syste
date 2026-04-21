@@ -7,11 +7,12 @@ config({
   path: [join(process.cwd(), '.env'), join(process.cwd(), '..', '.env')],
 });
 
-const database = process.env.SQLITE_PATH ?? join(process.cwd(), 'arms.sqlite');
+const location = process.env.SQLITE_PATH ?? join(process.cwd(), 'arms.sqlite');
 
 export default new DataSource({
-  type: 'better-sqlite3',
-  database,
+  type: 'sqljs',
+  location,
+  autoSave: true,
   synchronize: false,
   logging: false,
   migrations: [join(__dirname, 'database', 'migrations', '*.{ts,js}')],

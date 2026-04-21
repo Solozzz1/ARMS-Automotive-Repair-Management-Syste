@@ -17,15 +17,19 @@ import { AppService } from './app.service';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'better-sqlite3' as const,
-        database: config.get<string>(
+      useFactory: (config: ConfigService) => {
+        const location = config.get<string>(
           'SQLITE_PATH',
           join(process.cwd(), 'arms.sqlite'),
-        ),
-        autoLoadEntities: true,
-        synchronize: false,
-      }),
+        );
+        return {
+          type: 'sqljs' as const,
+          location,
+          autoSave: true,
+          autoLoadEntities: true,
+          synchronize: false,
+        };
+      },
     }),
   ],
   controllers: [AppController],

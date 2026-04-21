@@ -17,6 +17,7 @@ jobs:
     env:
       SQLITE_PATH: arms-ci.sqlite
       PORT: 3000
+      CORS_ORIGIN: http://localhost:5173
 
     steps:
       - uses: actions/checkout@v4

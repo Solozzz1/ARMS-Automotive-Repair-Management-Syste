@@ -1,6 +1,6 @@
 # ARMS (Automotive Repair Management System)
 
-Monorepo for CROCO Motors: **NestJS** API, **React** SPA, **SQLite** database (via TypeORM + `better-sqlite3`). Configuration is environment-driven (see `.env.example`).
+Monorepo for CROCO Motors: **NestJS** API, **React** SPA, **SQLite** database (via TypeORM + `sql.js`). Configuration is environment-driven (see `.env.example`).
 
 ## Prerequisites
 
