@@ -16,7 +16,7 @@ export class RoadmapService {
         sprintWindow: 'S2-S3',
         status: 'baseline_ready',
         notes:
-          'Header-based API key auth, global guards, role policies, privileged audit checks, and optional API MFA gate (ARMS_MFA_MODE=enforce + x-arms-mfa-verified for MFA_PRIVILEGED_ROLES) are in place; full IdP/token integration is future hardening.',
+          'JWT login (POST /api/v1/auth/login) plus legacy API key + RBAC headers, global guards, role policies, privileged audit checks, optional API MFA gate (ARMS_MFA_MODE=enforce), and dev user seed via env are in place; external IdP federation is future hardening.',
       },
       {
         module: 'customer-vehicle',

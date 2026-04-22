@@ -1,6 +1,7 @@
 import { useArmsApp } from './arms/useArmsApp'
 import { AnalyticsSection } from './arms/components/AnalyticsSection'
 import { ApiStatusBanner } from './arms/components/ApiStatusBanner'
+import { AuthSessionBar } from './arms/components/AuthSessionBar'
 import { BillingSection } from './arms/components/BillingSection'
 import { ComplianceSection } from './arms/components/ComplianceSection'
 import { CustomerVehicleSection } from './arms/components/CustomerVehicleSection'
@@ -21,6 +22,7 @@ function App() {
 
       <ApiStatusBanner apiHealth={vm.apiHealth} base={vm.base} />
 
+      <AuthSessionBar vm={vm} />
       <CustomerVehicleSection vm={vm} />
       <ModuleRoadmapSection vm={vm} />
       <JobWorkshopSection vm={vm} />

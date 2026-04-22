@@ -3,6 +3,7 @@ import { ArmsRole } from '../auth-access/auth-types';
 /** Roles that may read security posture and release-gate evidence packs. */
 export const COMPLIANCE_READ_ROLES: ArmsRole[] = [
   'executive',
+  'service_manager',
   'finance_approver',
   'admin',
   'system_supervisor',

@@ -1,16 +1,44 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditGovernanceModule } from '../audit-governance/audit-governance.module';
+import { AuthController } from './auth.controller';
 import { AuthAccessController } from './auth-access.controller';
 import { AuthAccessGuard } from './auth-access.guard';
 import { AuthAccessService } from './auth-access.service';
+import { ArmsUserEntity } from './entities/arms-user.entity';
 import { RolesGuard } from './roles.guard';
+import { jwtExpiryToSeconds } from './jwt-expiry';
+import { UserSeedService } from './user-seed.service';
 
 @Module({
-  imports: [AuditGovernanceModule],
-  controllers: [AuthAccessController],
+  imports: [
+    AuditGovernanceModule,
+    TypeOrmModule.forFeature([ArmsUserEntity]),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('ARMS_JWT_SECRET', '')?.trim();
+        const nodeEnv = config.get<string>('NODE_ENV', 'development').toLowerCase();
+        if (!secret && nodeEnv === 'production') {
+          throw new Error('ARMS_JWT_SECRET is required when NODE_ENV=production');
+        }
+        const expiresRaw = config.get<string>('ARMS_JWT_EXPIRES_IN', '8h');
+        return {
+          secret: secret || 'dev-insecure-jwt-secret-do-not-use-in-production',
+          signOptions: {
+            expiresIn: jwtExpiryToSeconds(expiresRaw),
+          },
+        };
+      },
+    }),
+  ],
+  controllers: [AuthController, AuthAccessController],
   providers: [
     AuthAccessService,
+    UserSeedService,
     Reflector,
     {
       provide: APP_GUARD,

@@ -1,18 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ArmsRole } from './auth-types';
-
-const KNOWN_ARMS_ROLES: readonly ArmsRole[] = [
-  'service_advisor',
-  'service_manager',
-  'technician',
-  'parts_team',
-  'finance',
-  'executive',
-  'admin',
-  'finance_approver',
-  'system_supervisor',
-];
+import { ARMS_ROLE_VALUES, ArmsRole } from './auth-types';
 
 function readHeader(
   headers: Record<string, string | string[] | undefined>,
@@ -37,7 +25,7 @@ export function parseMfaPrivilegedRoles(
 ): ArmsRole[] {
   const raw = config.get<string>(key);
   if (!raw?.trim()) return [...fallback];
-  const allowed = new Set<string>(KNOWN_ARMS_ROLES);
+  const allowed = new Set<string>(ARMS_ROLE_VALUES);
   const parsed: ArmsRole[] = [];
   for (const part of raw
     .split(',')

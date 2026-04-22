@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AnalyticsKpiPayload,
   ApiHealth,
@@ -17,26 +17,115 @@ import type {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000'
 
+const ARMS_TOKEN_KEY = 'arms_access_token'
+
+function decodeJwtSession(token: string): { userId: string; role: string; branchId: string } | null {
+  try {
+    const part = token.split('.')[1]
+    if (!part) return null
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
+    const json = JSON.parse(atob(b64)) as { sub?: string; role?: string; bid?: string }
+    if (!json.sub || !json.role || json.bid === undefined) return null
+    return { userId: json.sub, role: json.role, branchId: String(json.bid) }
+  } catch {
+    return null
+  }
+}
+
 export function useArmsApp() {
   const [apiHealth, setApiHealth] = useState<ApiHealth | 'loading' | 'error'>('loading')
   const [roadmap, setRoadmap] = useState<ModuleStatus[]>([])
 
+  const [accessToken, setAccessToken] = useState('')
+  const [sessionUser, setSessionUser] = useState<{
+    userId: string
+    role: string
+    branchId: string
+  } | null>(null)
+  const [loginIdInput, setLoginIdInput] = useState(import.meta.env.VITE_ARMS_LOGIN_ID ?? '')
+  const [loginPasswordInput, setLoginPasswordInput] = useState('')
+  const [authErr, setAuthErr] = useState<string | null>(null)
+  const [authBusy, setAuthBusy] = useState(false)
+
   const base = useMemo(() => apiBaseUrl.replace(/\/$/, ''), [])
+
+  const persistAccessToken = useCallback((token: string) => {
+    setAccessToken(token)
+    if (token) sessionStorage.setItem(ARMS_TOKEN_KEY, token)
+    else sessionStorage.removeItem(ARMS_TOKEN_KEY)
+    setSessionUser(token ? decodeJwtSession(token) : null)
+  }, [])
 
   const authHeaders = useMemo(() => {
     const h: Record<string, string> = {
       'Content-Type': 'application/json',
-      'x-arms-api-key': import.meta.env.VITE_ARMS_API_KEY ?? '',
-      'x-arms-user-id': import.meta.env.VITE_ARMS_USER_ID ?? 'dev-user',
-      'x-arms-role': import.meta.env.VITE_ARMS_ROLE ?? 'service_manager',
-      'x-arms-branch-id': import.meta.env.VITE_ARMS_BRANCH_ID ?? '1',
     }
     const mfaFlag = import.meta.env.VITE_ARMS_MFA_VERIFIED ?? ''
     if (['true', '1', 'yes'].includes(String(mfaFlag).toLowerCase())) {
       h['x-arms-mfa-verified'] = 'true'
     }
+    if (accessToken.trim()) {
+      h['Authorization'] = `Bearer ${accessToken.trim()}`
+      return h
+    }
+    h['x-arms-api-key'] = import.meta.env.VITE_ARMS_API_KEY ?? ''
+    h['x-arms-user-id'] = import.meta.env.VITE_ARMS_USER_ID ?? 'dev-user'
+    h['x-arms-role'] = import.meta.env.VITE_ARMS_ROLE ?? 'service_manager'
+    h['x-arms-branch-id'] = import.meta.env.VITE_ARMS_BRANCH_ID ?? '1'
     return h
+  }, [accessToken])
+
+  const loginWithPassword = useCallback(
+    async (loginId: string, password: string) => {
+      setAuthErr(null)
+      setAuthBusy(true)
+      try {
+        const res = await fetch(`${base}/api/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loginId, password }),
+        })
+        if (!res.ok) throw new Error((await res.text()) || String(res.status))
+        const data = (await res.json()) as {
+          access_token: string
+          user: { userId: string; role: string; branchId: string }
+        }
+        persistAccessToken(data.access_token)
+      } catch (e) {
+        setAuthErr(e instanceof Error ? e.message : 'Login failed')
+        persistAccessToken('')
+      } finally {
+        setAuthBusy(false)
+      }
+    },
+    [base, persistAccessToken],
+  )
+
+  const logout = useCallback(() => {
+    setAuthErr(null)
+    persistAccessToken('')
+  }, [persistAccessToken])
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem(ARMS_TOKEN_KEY) ?? ''
+    const envTok = import.meta.env.VITE_ARMS_ACCESS_TOKEN ?? ''
+    const initial = stored || envTok
+    if (initial) {
+      setAccessToken(initial)
+      setSessionUser(decodeJwtSession(initial))
+    }
   }, [])
+
+  const autoLoginAttempted = useRef(false)
+  useEffect(() => {
+    if (autoLoginAttempted.current) return
+    if (accessToken) return
+    const id = import.meta.env.VITE_ARMS_LOGIN_ID ?? ''
+    const pw = import.meta.env.VITE_ARMS_LOGIN_PASSWORD ?? ''
+    if (!id || !pw) return
+    autoLoginAttempted.current = true
+    void loginWithPassword(id, pw)
+  }, [accessToken, loginWithPassword])
 
   const [branches, setBranches] = useState<Branch[]>([])
   const [intakeMsg, setIntakeMsg] = useState<string | null>(null)
@@ -95,7 +184,8 @@ export function useArmsApp() {
   const [complianceMsg, setComplianceMsg] = useState<string | null>(null)
   const [complianceErr, setComplianceErr] = useState<string | null>(null)
 
-  const hasApiKey = Boolean(authHeaders['x-arms-api-key'])
+  const hasApiKey = Boolean((import.meta.env.VITE_ARMS_API_KEY ?? '').trim())
+  const canUseAuthenticatedApi = Boolean(accessToken.trim() || hasApiKey)
 
   useEffect(() => {
     let cancelled = false
@@ -115,11 +205,11 @@ export function useArmsApp() {
         setApiHealth(healthData)
         setRoadmap(roadmapData)
 
-        if (hasApiKey) {
+        if (canUseAuthenticatedApi) {
           const br = await fetch(`${base}/api/v1/branches`, { headers: authHeaders })
           if (cancelled) return
           if (!br.ok) {
-            setIntakeErr('Could not load branches. Check API key and backend .env.')
+            setIntakeErr('Could not load branches. Sign in or set VITE_ARMS_API_KEY to match the backend.')
             return
           }
           setBranches((await br.json()) as Branch[])
@@ -132,7 +222,7 @@ export function useArmsApp() {
     return () => {
       cancelled = true
     }
-  }, [authHeaders, base, hasApiKey])
+  }, [authHeaders, base, canUseAuthenticatedApi])
 
   const createCustomer = async () => {
     setIntakeErr(null)
@@ -270,10 +360,9 @@ export function useArmsApp() {
     setJobCardMsg(null)
     try {
       const id = Number(jobCardId)
-      const headers = { ...authHeaders, 'x-arms-role': 'technician', 'x-arms-user-id': technicianId }
       const res = await fetch(`${base}/api/v1/job-cards/${id}/transition`, {
         method: 'POST',
-        headers,
+        headers: authHeaders,
         body: JSON.stringify({ toStatus: 'in_progress', comment: 'Work started from frontend panel' }),
       })
       if (!res.ok) throw new Error(await res.text())
@@ -436,10 +525,9 @@ export function useArmsApp() {
       return
     }
     try {
-      const headers = { ...authHeaders, 'x-arms-role': 'finance', 'x-arms-user-id': 'finance-ui' }
       const res = await fetch(`${base}/api/v1/billing-warranty/invoices/from-job-card/${jc}`, {
         method: 'POST',
-        headers,
+        headers: authHeaders,
       })
       if (!res.ok) throw new Error(await res.text())
       const row = (await res.json()) as { id: number; invoiceNumber: string }
@@ -459,10 +547,9 @@ export function useArmsApp() {
       return
     }
     try {
-      const headers = { ...authHeaders, 'x-arms-role': 'finance', 'x-arms-user-id': 'finance-ui' }
       const res = await fetch(`${base}/api/v1/billing-warranty/warranty-packs/from-invoice/${inv}`, {
         method: 'POST',
-        headers,
+        headers: authHeaders,
       })
       if (!res.ok) throw new Error(await res.text())
       const row = (await res.json()) as { packageReference: string }
@@ -476,10 +563,9 @@ export function useArmsApp() {
     setAnalyticsErr(null)
     setAnalyticsMsg(null)
     try {
-      const headers = { ...authHeaders, 'x-arms-role': 'executive', 'x-arms-user-id': 'analytics-ui' }
       const [kpiRes, branchRes] = await Promise.all([
-        fetch(`${base}/api/v1/analytics-reporting/kpis`, { headers }),
-        fetch(`${base}/api/v1/analytics-reporting/branches`, { headers }),
+        fetch(`${base}/api/v1/analytics-reporting/kpis`, { headers: authHeaders }),
+        fetch(`${base}/api/v1/analytics-reporting/branches`, { headers: authHeaders }),
       ])
       if (!kpiRes.ok || !branchRes.ok) throw new Error('Analytics load failed')
       const kpiPayload = (await kpiRes.json()) as AnalyticsKpiPayload
@@ -499,14 +585,9 @@ export function useArmsApp() {
     setComplianceErr(null)
     setComplianceMsg(null)
     try {
-      const headers = {
-        ...authHeaders,
-        'x-arms-role': 'executive',
-        'x-arms-user-id': 'compliance-ui',
-      }
       const [gatesRes, postureRes] = await Promise.all([
-        fetch(`${base}/api/v1/compliance/release-gates`, { headers }),
-        fetch(`${base}/api/v1/compliance/security-posture`, { headers }),
+        fetch(`${base}/api/v1/compliance/release-gates`, { headers: authHeaders }),
+        fetch(`${base}/api/v1/compliance/security-posture`, { headers: authHeaders }),
       ])
       if (!gatesRes.ok || !postureRes.ok) throw new Error('Compliance load failed')
       setComplianceGates((await gatesRes.json()) as ComplianceGatesPayload)
@@ -523,7 +604,17 @@ export function useArmsApp() {
     apiHealth,
     roadmap,
     branches,
-    hasApiKey,
+    hasApiKey: canUseAuthenticatedApi,
+    accessToken,
+    sessionUser,
+    loginIdInput,
+    setLoginIdInput,
+    loginPasswordInput,
+    setLoginPasswordInput,
+    authErr,
+    authBusy,
+    loginWithPassword,
+    logout,
     intakeMsg,
     intakeErr,
     searchQ,

@@ -8,8 +8,8 @@ export function CustomerVehicleSection({ vm }: Props) {
       <h2>Customer and vehicle intake (Sprint 3)</h2>
       {!vm.hasApiKey && (
         <p className="hint">
-          Set <code>VITE_ARMS_API_KEY</code> in <code>frontend/.env</code> to match{' '}
-          <code>ARMS_API_KEY</code> on the backend, then reload.
+          Sign in above, or set <code>VITE_ARMS_API_KEY</code> in <code>frontend/.env</code> to match{' '}
+          <code>ARMS_API_KEY</code> on the backend (legacy mode), then reload.
         </p>
       )}
       {vm.hasApiKey && (

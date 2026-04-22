@@ -79,8 +79,9 @@ export class ComplianceHardeningService {
       },
       authentication: {
         source: 'system' as const,
-        model: 'shared_api_key_plus_rbac_headers',
+        model: 'jwt_bearer_or_shared_api_key_plus_rbac_headers',
         headers: [
+          'Authorization: Bearer <access_token>',
           'x-arms-api-key',
           'x-arms-user-id',
           'x-arms-role',
@@ -139,7 +140,7 @@ export class ComplianceHardeningService {
   async getReleaseGateEvidence() {
     const migrationCount = await this.safeMigrationCount();
     const expectedMigrations = parseInt(
-      this.config.get<string>('COMPLIANCE_EXPECTED_MIGRATION_COUNT') ?? '6',
+      this.config.get<string>('COMPLIANCE_EXPECTED_MIGRATION_COUNT') ?? '7',
       10,
     );
     const threatSignoff = parseSignoff(

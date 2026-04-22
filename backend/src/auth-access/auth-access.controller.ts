@@ -12,7 +12,8 @@ export class AuthAccessController {
     return {
       authenticated: true,
       context: request.authContext,
-      message: 'Auth-access scaffold active. Replace with token/JWT provider in later sprint.',
+      message:
+        'Session resolved from JWT (Authorization: Bearer) or legacy API key + RBAC headers.',
     };
   }
 

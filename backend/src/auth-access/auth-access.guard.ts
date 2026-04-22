@@ -11,7 +11,7 @@ export class AuthAccessGuard implements CanActivate {
     private readonly authAccessService: AuthAccessService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -21,7 +21,7 @@ export class AuthAccessGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
-    request.authContext = this.authAccessService.resolveRequestContext(request.headers);
+    request.authContext = await this.authAccessService.resolveRequestContext(request.headers);
     return true;
   }
 }

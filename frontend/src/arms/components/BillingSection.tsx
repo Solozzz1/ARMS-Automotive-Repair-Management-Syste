@@ -7,8 +7,8 @@ export function BillingSection({ vm }: Props) {
     <section className="intake">
       <h2>Billing and warranty (Sprint 8)</h2>
       <p className="hint">
-        Job card must be <strong>completed</strong>. Use finance role for these calls (panel overrides role for
-        demo).
+        Job card must be <strong>completed</strong>. Your JWT or legacy role must include billing write (e.g.{' '}
+        <code>service_manager</code>).
       </p>
       <fieldset>
         <legend>Invoice and warranty pack</legend>

@@ -51,6 +51,27 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  it('/auth/login (POST) issues JWT and session works with Bearer', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'e2e-user', password: 'e2e-pass' })
+      .expect(200);
+
+    expect(typeof login.body.access_token).toBe('string');
+    expect(login.body.token_type).toBe('Bearer');
+
+    const session = await request(app.getHttpServer())
+      .get('/api/v1/auth-access/session')
+      .set('Authorization', `Bearer ${login.body.access_token as string}`)
+      .expect(200);
+
+    expect(session.body.context).toEqual({
+      userId: 'e2e-user',
+      role: 'service_manager',
+      branchId: '1',
+    });
+  });
+
   it('/auth-access/admin/audit-check (GET) should enforce role policy', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/auth-access/admin/audit-check')
