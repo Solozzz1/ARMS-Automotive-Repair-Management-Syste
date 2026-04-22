@@ -7,3 +7,5 @@ if (existsSync(markerPath)) {
 } else {
   process.env.SQLITE_PATH ??= join(process.cwd(), 'arms-e2e.sqlite');
 }
+
+process.env.ARMS_API_KEY ??= 'test-arms-key';

@@ -1,0 +1,8 @@
+export const INVOICE_STATUSES = ['issued', 'void'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const INVOICE_LINE_TYPES = ['labor', 'parts', 'other'] as const;
+export type InvoiceLineType = (typeof INVOICE_LINE_TYPES)[number];
+
+export const WARRANTY_PACKAGE_STATUSES = ['generated', 'submitted'] as const;
+export type WarrantyPackageStatus = (typeof WARRANTY_PACKAGE_STATUSES)[number];

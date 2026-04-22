@@ -28,4 +28,22 @@ describe('AppController', () => {
       });
     });
   });
+
+  describe('implementation baseline', () => {
+    it('should expose implementation controls', () => {
+      expect(appController.getImplementationBaseline()).toEqual({
+        system: 'ARMS',
+        stack: {
+          backend: 'NestJS',
+          frontend: 'React',
+          database: 'SQLite (sql.js)',
+        },
+        controls: {
+          envConfigurationOnly: true,
+          migrationDrivenSchema: true,
+          versionedApiEnabled: true,
+        },
+      });
+    });
+  });
 });

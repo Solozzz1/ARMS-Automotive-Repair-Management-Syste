@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditGovernanceModule } from '../audit-governance/audit-governance.module';
+import { JobCardsModule } from '../job-cards/job-cards.module';
+import { BillingWarrantyController } from './billing-warranty.controller';
+import { BillingWarrantyService } from './billing-warranty.service';
+import { InvoiceEntity } from './entities/invoice.entity';
+import { InvoiceLineItemEntity } from './entities/invoice-line-item.entity';
+import { WarrantyPackageEntity } from './entities/warranty-package.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([InvoiceEntity, InvoiceLineItemEntity, WarrantyPackageEntity]),
+    JobCardsModule,
+    AuditGovernanceModule,
+  ],
+  controllers: [BillingWarrantyController],
+  providers: [BillingWarrantyService],
+})
+export class BillingWarrantyModule {}

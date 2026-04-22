@@ -241,3 +241,6 @@ Legend: R = Responsible, A = Accountable, C = Consulted, I = Informed.
 ---
 
 This document is the execution baseline for ARMS and should be version-controlled. Any scope or architecture change must pass formal change control and maintain traceability to business objectives.
+
+
+ start cleaning up the large single-file frontend into smaller components without changing behavior.

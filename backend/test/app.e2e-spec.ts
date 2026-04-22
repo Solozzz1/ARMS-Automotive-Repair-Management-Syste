@@ -1,33 +1,75 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { createE2eApplication } from './bootstrap-e2e-app';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+    app = await createE2eApplication();
   });
 
   it('/ (GET)', () => {
     return request(app.getHttpServer())
-      .get('/')
+      .get('/api/v1')
       .expect(200)
       .expect('Hello World!');
   });
 
   it('/health (GET)', () => {
     return request(app.getHttpServer())
-      .get('/health')
+      .get('/api/v1/health')
       .expect(200)
       .expect({ status: 'ok', service: 'arms-api' });
+  });
+
+  it('/roadmap/modules (GET)', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/roadmap/modules')
+      .expect(200);
+    expect(Array.isArray(response.body)).toBe(true);
+    expect(response.body.length).toBeGreaterThan(0);
+  });
+
+  it('/auth-access/session (GET) should enforce auth headers', async () => {
+    await request(app.getHttpServer()).get('/api/v1/auth-access/session').expect(401);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth-access/session')
+      .set('x-arms-api-key', 'test-arms-key')
+      .set('x-arms-user-id', 'u-100')
+      .set('x-arms-role', 'service_manager')
+      .set('x-arms-branch-id', 'branch-1')
+      .expect(200);
+
+    expect(response.body.authenticated).toBe(true);
+    expect(response.body.context).toEqual({
+      userId: 'u-100',
+      role: 'service_manager',
+      branchId: 'branch-1',
+    });
+  });
+
+  it('/auth-access/admin/audit-check (GET) should enforce role policy', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/auth-access/admin/audit-check')
+      .set('x-arms-api-key', 'test-arms-key')
+      .set('x-arms-user-id', 'u-101')
+      .set('x-arms-role', 'service_advisor')
+      .set('x-arms-branch-id', 'branch-1')
+      .expect(403);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth-access/admin/audit-check')
+      .set('x-arms-api-key', 'test-arms-key')
+      .set('x-arms-user-id', 'u-900')
+      .set('x-arms-role', 'admin')
+      .set('x-arms-branch-id', 'hq')
+      .expect(200);
+
+    expect(response.body.allowed).toBe(true);
+    expect(response.body.auditLogged).toBe(true);
   });
 
   afterEach(async () => {

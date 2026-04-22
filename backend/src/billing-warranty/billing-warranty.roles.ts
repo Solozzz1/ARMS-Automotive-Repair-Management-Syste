@@ -1,0 +1,18 @@
+import { ArmsRole } from '../auth-access/auth-types';
+
+export const BILLING_READ_ROLES: ArmsRole[] = [
+  'finance',
+  'finance_approver',
+  'executive',
+  'service_manager',
+  'admin',
+  'system_supervisor',
+];
+
+export const BILLING_WRITE_ROLES: ArmsRole[] = [
+  'finance',
+  'finance_approver',
+  'service_manager',
+  'admin',
+  'system_supervisor',
+];

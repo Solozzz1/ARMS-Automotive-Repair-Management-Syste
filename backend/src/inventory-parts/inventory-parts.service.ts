@@ -1,0 +1,283 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
+import { Like, Repository } from 'typeorm';
+import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import { AuthContext } from '../auth-access/auth-types';
+import { BranchesService } from '../customer-vehicle/branches.service';
+import { CreatePartDto } from './dto/create-part.dto';
+import { CreateTransferRequestDto } from './dto/create-transfer-request.dto';
+import { TransitionTransferDto } from './dto/transition-transfer.dto';
+import { UpsertStockDto } from './dto/upsert-stock.dto';
+import { BranchPartStockEntity } from './entities/branch-part-stock.entity';
+import { PartEntity } from './entities/part.entity';
+import { PartTransferRequestEntity } from './entities/part-transfer-request.entity';
+import { PartTransferStatus } from './inventory-parts.types';
+
+const ALLOWED_TRANSFER_TRANSITIONS: Record<PartTransferStatus, PartTransferStatus[]> = {
+  requested: ['approved', 'rejected'],
+  approved: ['completed'],
+  rejected: [],
+  completed: [],
+};
+
+@Injectable()
+export class InventoryPartsService {
+  constructor(
+    @InjectRepository(PartEntity)
+    private readonly partRepository: Repository<PartEntity>,
+    @InjectRepository(BranchPartStockEntity)
+    private readonly stockRepository: Repository<BranchPartStockEntity>,
+    @InjectRepository(PartTransferRequestEntity)
+    private readonly transferRepository: Repository<PartTransferRequestEntity>,
+    private readonly branchesService: BranchesService,
+    private readonly auditGovernanceService: AuditGovernanceService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  async createPart(dto: CreatePartDto, auth: AuthContext): Promise<PartEntity> {
+    const partNumber = dto.partNumber.trim().toUpperCase();
+    const existing = await this.partRepository.findOne({ where: { partNumber } });
+    if (existing) {
+      throw new ConflictException(`Part number ${partNumber} already exists.`);
+    }
+    const part = await this.partRepository.save(
+      this.partRepository.create({
+        partNumber,
+        name: dto.name.trim(),
+        description: dto.description?.trim() ?? null,
+        unitCost: String(dto.unitCost ?? 0),
+      }),
+    );
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'part_created',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `inventory-parts/parts/${part.id}`,
+      details: JSON.stringify({ partNumber: part.partNumber }),
+    });
+    return part;
+  }
+
+  async listParts(search?: string): Promise<PartEntity[]> {
+    const q = search?.trim() ?? '';
+    if (!q) {
+      return this.partRepository.find({ order: { name: 'ASC' }, take: 200 });
+    }
+    const like = `%${q.replace(/%/g, '')}%`;
+    return this.partRepository.find({
+      where: [{ name: Like(like) }, { partNumber: Like(like) }],
+      order: { name: 'ASC' },
+      take: 200,
+    });
+  }
+
+  async upsertStock(dto: UpsertStockDto, auth: AuthContext): Promise<BranchPartStockEntity> {
+    await this.branchesService.ensureBranchExists(dto.branchId);
+    await this.assertPartExists(dto.partId);
+    let stock = await this.stockRepository.findOne({
+      where: { branchId: dto.branchId, partId: dto.partId },
+    });
+    if (!stock) {
+      stock = this.stockRepository.create({
+        branchId: dto.branchId,
+        partId: dto.partId,
+        quantityOnHand: dto.quantityOnHand,
+        reorderLevel: dto.reorderLevel,
+      });
+    } else {
+      stock.quantityOnHand = dto.quantityOnHand;
+      stock.reorderLevel = dto.reorderLevel;
+    }
+    const saved = await this.stockRepository.save(stock);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'stock_upserted',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `inventory-parts/stock/${saved.id}`,
+      details: JSON.stringify({
+        branchId: saved.branchId,
+        partId: saved.partId,
+        quantityOnHand: saved.quantityOnHand,
+        reorderLevel: saved.reorderLevel,
+      }),
+    });
+    return this.findStockRow(saved.id);
+  }
+
+  async getStock(branchId?: number) {
+    const where = branchId ? { branchId } : {};
+    return this.stockRepository.find({
+      where,
+      relations: ['branch', 'part'],
+      order: { quantityOnHand: 'ASC', id: 'ASC' },
+      take: 500,
+    });
+  }
+
+  async getLowStockAlerts(branchId?: number) {
+    const fallbackThreshold = parseInt(
+      this.configService.get<string>('LOW_STOCK_DEFAULT_THRESHOLD') ?? '5',
+      10,
+    );
+    const rows = await this.getStock(branchId);
+    return rows
+      .filter((row) => row.quantityOnHand <= Math.max(row.reorderLevel, fallbackThreshold))
+      .map((row) => ({
+        stockId: row.id,
+        branchId: row.branchId,
+        branchCode: row.branch.code,
+        partId: row.partId,
+        partNumber: row.part.partNumber,
+        partName: row.part.name,
+        quantityOnHand: row.quantityOnHand,
+        reorderLevel: row.reorderLevel,
+      }));
+  }
+
+  async createTransferRequest(
+    dto: CreateTransferRequestDto,
+    auth: AuthContext,
+  ): Promise<PartTransferRequestEntity> {
+    if (dto.sourceBranchId === dto.destinationBranchId) {
+      throw new BadRequestException('Source and destination branch cannot be the same.');
+    }
+    await this.assertPartExists(dto.partId);
+    await this.branchesService.ensureBranchExists(dto.sourceBranchId);
+    await this.branchesService.ensureBranchExists(dto.destinationBranchId);
+    const sourceStock = await this.getOrCreateStock(dto.sourceBranchId, dto.partId);
+    if (sourceStock.quantityOnHand < dto.quantity) {
+      throw new BadRequestException('Source branch does not have enough stock for transfer.');
+    }
+
+    const created = await this.transferRepository.save(
+      this.transferRepository.create({
+        partId: dto.partId,
+        sourceBranchId: dto.sourceBranchId,
+        destinationBranchId: dto.destinationBranchId,
+        quantity: dto.quantity,
+        status: 'requested',
+        requestedBy: auth.userId,
+        approvedBy: null,
+        receivedBy: null,
+        notes: dto.notes?.trim() ?? null,
+      }),
+    );
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'part_transfer_requested',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `inventory-parts/transfers/${created.id}`,
+      details: JSON.stringify({
+        partId: dto.partId,
+        sourceBranchId: dto.sourceBranchId,
+        destinationBranchId: dto.destinationBranchId,
+        quantity: dto.quantity,
+      }),
+    });
+    return this.findTransferById(created.id);
+  }
+
+  async transitionTransfer(
+    id: number,
+    dto: TransitionTransferDto,
+    auth: AuthContext,
+  ): Promise<PartTransferRequestEntity> {
+    const transfer = await this.findTransferById(id);
+    const fromStatus = transfer.status;
+    const allowed = ALLOWED_TRANSFER_TRANSITIONS[fromStatus];
+    if (!allowed.includes(dto.toStatus)) {
+      throw new BadRequestException(
+        `Invalid transfer transition from ${fromStatus} to ${dto.toStatus}.`,
+      );
+    }
+
+    transfer.notes = dto.notes?.trim() ?? transfer.notes;
+    if (dto.toStatus === 'approved') {
+      transfer.approvedBy = auth.userId;
+    }
+    if (dto.toStatus === 'completed') {
+      if (transfer.approvedBy == null) {
+        throw new BadRequestException('Transfer must be approved before completion.');
+      }
+      const sourceStock = await this.getOrCreateStock(transfer.sourceBranchId, transfer.partId);
+      if (sourceStock.quantityOnHand < transfer.quantity) {
+        throw new BadRequestException('Insufficient source stock to complete transfer.');
+      }
+      const destStock = await this.getOrCreateStock(transfer.destinationBranchId, transfer.partId);
+      sourceStock.quantityOnHand -= transfer.quantity;
+      destStock.quantityOnHand += transfer.quantity;
+      await this.stockRepository.save(sourceStock);
+      await this.stockRepository.save(destStock);
+      transfer.receivedBy = auth.userId;
+    }
+    transfer.status = dto.toStatus;
+    const saved = await this.transferRepository.save(transfer);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'part_transfer_status_changed',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `inventory-parts/transfers/${saved.id}`,
+      details: JSON.stringify({ toStatus: saved.status, notes: saved.notes }),
+    });
+    return this.findTransferById(saved.id);
+  }
+
+  async listTransferRequests(status?: PartTransferStatus): Promise<PartTransferRequestEntity[]> {
+    const where = status ? { status } : {};
+    return this.transferRepository.find({
+      where,
+      relations: ['part', 'sourceBranch', 'destinationBranch'],
+      order: { id: 'DESC' },
+      take: 200,
+    });
+  }
+
+  private async assertPartExists(partId: number): Promise<PartEntity> {
+    const row = await this.partRepository.findOne({ where: { id: partId } });
+    if (!row) {
+      throw new NotFoundException(`Part ${partId} not found.`);
+    }
+    return row;
+  }
+
+  private async getOrCreateStock(branchId: number, partId: number): Promise<BranchPartStockEntity> {
+    let row = await this.stockRepository.findOne({ where: { branchId, partId } });
+    if (!row) {
+      row = await this.stockRepository.save(
+        this.stockRepository.create({
+          branchId,
+          partId,
+          quantityOnHand: 0,
+          reorderLevel: 5,
+        }),
+      );
+    }
+    return row;
+  }
+
+  private async findStockRow(id: number): Promise<BranchPartStockEntity> {
+    const row = await this.stockRepository.findOne({ where: { id }, relations: ['branch', 'part'] });
+    if (!row) {
+      throw new NotFoundException(`Stock row ${id} not found.`);
+    }
+    return row;
+  }
+
+  private async findTransferById(id: number): Promise<PartTransferRequestEntity> {
+    const row = await this.transferRepository.findOne({
+      where: { id },
+      relations: ['part', 'sourceBranch', 'destinationBranch'],
+    });
+    if (!row) {
+      throw new NotFoundException(`Transfer request ${id} not found.`);
+    }
+    return row;
+  }
+}
+
