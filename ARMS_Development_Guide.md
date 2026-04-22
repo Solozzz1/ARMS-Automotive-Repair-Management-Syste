@@ -5,7 +5,7 @@
 This guide translates Chapters 1, 2, and 3 into a practical delivery blueprint for building the Automotive Repair Management System (ARMS) for CROCO Motors using:
 - Backend: Node.js API (NestJS preferred)
 - Frontend: React
-- Database: PostgreSQL
+- Database: SQLite (only)
 
 The guide is designed for systematic, incremental agile delivery over 26 weeks with strict governance, quality gates, risk controls, and measurable business outcomes.
 
@@ -26,7 +26,7 @@ The guide is designed for systematic, incremental agile delivery over 26 weeks w
 - AI/ML fault prediction (deferred to a later optimization phase).
 
 ### 2.3 Non-Negotiable Constraints
-- PostgreSQL is the only production database.
+- SQLite is the only database.
 - All environment/system configuration is managed via `.env`.
 - Single integrated ARMS platform for all branches and franchises.
 
@@ -41,12 +41,12 @@ The guide is designed for systematic, incremental agile delivery over 26 weeks w
 | KPI dashboard for cycle time, bay use, parts usage | FR7 + NFR performance/reporting | Analytics & Reporting | Sprints 10-12 | Management dashboard with agreed KPI tiles and exportable summary |
 | AuthN/AuthZ + audit logs | FR8 + security NFR | Security Foundation | Sprints 1-3 and hardening in 12-13 | RBAC enforcement + privileged actions audited |
 
-## 4) Target Architecture (Node + React + PostgreSQL)
+## 4) Target Architecture (Node + React + SQLite)
 
 ## 4.1 Logical Architecture
 - **Client layer:** React SPA for service advisors, service managers, technicians, parts team, finance, and executives.
 - **API layer:** Node.js (NestJS) modular REST API with domain modules and shared auth/audit middleware.
-- **Data layer:** PostgreSQL as system of record; migration-managed schema evolution.
+- **Data layer:** SQLite as the system of record; migration-managed schema evolution.
 - **Integration boundary:** API-ready endpoints for future integrations (fleet systems, manufacturer portals).
 - **Ops layer:** CI/CD pipeline, centralized logs, monitoring, backups, and incident alerting.
 
@@ -67,7 +67,7 @@ The guide is designed for systematic, incremental agile delivery over 26 weeks w
 - Use migration scripts for all schema changes; no manual production schema edits.
 
 ## 4.4 Environment Strategy
-- `dev`, `test`, `staging`, `prod` with separate PostgreSQL instances.
+- `dev`, `test`, `staging`, `prod` with separate SQLite database files per environment.
 - `.env` controls secrets and per-environment configuration.
 - Mandatory backup and restore drills before go-live.
 
@@ -127,7 +127,7 @@ A story is done only if:
 
 ## 8.1 Test Pyramid
 - **Unit tests:** services, validators, business rules.
-- **Integration tests:** API + PostgreSQL + auth.
+- **Integration tests:** API + SQLite + auth.
 - **System/E2E tests:** key workflows across modules.
 - **Security tests:** access control, input validation, audit integrity.
 - **UAT:** role-based business scenario walkthroughs with stakeholder representatives.
