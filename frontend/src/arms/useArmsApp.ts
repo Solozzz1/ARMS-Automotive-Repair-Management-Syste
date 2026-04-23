@@ -19,6 +19,12 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000'
 
 const ARMS_TOKEN_KEY = 'arms_access_token'
 
+function readInitialAccessToken(): string {
+  const stored = sessionStorage.getItem(ARMS_TOKEN_KEY) ?? ''
+  const envTok = import.meta.env.VITE_ARMS_ACCESS_TOKEN ?? ''
+  return stored || envTok
+}
+
 function decodeJwtSession(token: string): { userId: string; role: string; branchId: string } | null {
   try {
     const part = token.split('.')[1]
@@ -36,12 +42,12 @@ export function useArmsApp() {
   const [apiHealth, setApiHealth] = useState<ApiHealth | 'loading' | 'error'>('loading')
   const [roadmap, setRoadmap] = useState<ModuleStatus[]>([])
 
-  const [accessToken, setAccessToken] = useState('')
+  const [accessToken, setAccessToken] = useState(readInitialAccessToken)
   const [sessionUser, setSessionUser] = useState<{
     userId: string
     role: string
     branchId: string
-  } | null>(null)
+  } | null>(() => decodeJwtSession(readInitialAccessToken()))
   const [loginIdInput, setLoginIdInput] = useState(import.meta.env.VITE_ARMS_LOGIN_ID ?? '')
   const [loginPasswordInput, setLoginPasswordInput] = useState('')
   const [authErr, setAuthErr] = useState<string | null>(null)
@@ -106,16 +112,6 @@ export function useArmsApp() {
     persistAccessToken('')
   }, [persistAccessToken])
 
-  useEffect(() => {
-    const stored = sessionStorage.getItem(ARMS_TOKEN_KEY) ?? ''
-    const envTok = import.meta.env.VITE_ARMS_ACCESS_TOKEN ?? ''
-    const initial = stored || envTok
-    if (initial) {
-      setAccessToken(initial)
-      setSessionUser(decodeJwtSession(initial))
-    }
-  }, [])
-
   const autoLoginAttempted = useRef(false)
   useEffect(() => {
     if (autoLoginAttempted.current) return
@@ -124,7 +120,12 @@ export function useArmsApp() {
     const pw = import.meta.env.VITE_ARMS_LOGIN_PASSWORD ?? ''
     if (!id || !pw) return
     autoLoginAttempted.current = true
-    void loginWithPassword(id, pw)
+    const timerId = window.setTimeout(() => {
+      void loginWithPassword(id, pw)
+    }, 0)
+    return () => {
+      window.clearTimeout(timerId)
+    }
   }, [accessToken, loginWithPassword])
 
   const [branches, setBranches] = useState<Branch[]>([])
