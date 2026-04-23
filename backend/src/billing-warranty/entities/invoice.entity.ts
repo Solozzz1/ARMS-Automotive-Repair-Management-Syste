@@ -54,16 +54,40 @@ export class InvoiceEntity {
   @Column({ type: 'varchar', length: 16, default: 'issued' })
   status!: InvoiceStatus;
 
-  @Column({ name: 'subtotal', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'subtotal',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
   subtotal!: string;
 
-  @Column({ name: 'tax_rate_percent', type: 'decimal', precision: 6, scale: 2, default: 0 })
+  @Column({
+    name: 'tax_rate_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 2,
+    default: 0,
+  })
   taxRatePercent!: string;
 
-  @Column({ name: 'tax_amount', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'tax_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
   taxAmount!: string;
 
-  @Column({ name: 'total', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'total',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
   total!: string;
 
   @Column({ name: 'issued_by', type: 'varchar', length: 64 })

@@ -32,20 +32,37 @@ export class BillingWarrantyService {
     private readonly configService: ConfigService,
   ) {}
 
-  async createInvoiceFromJobCard(jobCardId: number, auth: AuthContext): Promise<InvoiceEntity> {
+  async createInvoiceFromJobCard(
+    jobCardId: number,
+    auth: AuthContext,
+  ): Promise<InvoiceEntity> {
     const jobCard = await this.jobCardsService.findOne(jobCardId);
     if (jobCard.status !== 'completed') {
-      throw new BadRequestException('Invoice can only be generated from a completed job card.');
+      throw new BadRequestException(
+        'Invoice can only be generated from a completed job card.',
+      );
     }
-    const existing = await this.invoiceRepository.findOne({ where: { jobCardId } });
+    const existing = await this.invoiceRepository.findOne({
+      where: { jobCardId },
+    });
     if (existing) {
-      throw new ConflictException(`Invoice already exists for job card ${jobCardId}.`);
+      throw new ConflictException(
+        `Invoice already exists for job card ${jobCardId}.`,
+      );
     }
 
-    const laborHours = parseFloat(this.configService.get<string>('BILLING_LABOR_HOURS_DEFAULT') ?? '1');
-    const laborRate = parseFloat(this.configService.get<string>('BILLING_LABOR_RATE_PER_HOUR') ?? '75');
-    const partsCharge = parseFloat(this.configService.get<string>('BILLING_DEFAULT_PARTS_CHARGE') ?? '0');
-    const taxRate = parseFloat(this.configService.get<string>('BILLING_TAX_RATE_PERCENT') ?? '15');
+    const laborHours = parseFloat(
+      this.configService.get<string>('BILLING_LABOR_HOURS_DEFAULT') ?? '1',
+    );
+    const laborRate = parseFloat(
+      this.configService.get<string>('BILLING_LABOR_RATE_PER_HOUR') ?? '75',
+    );
+    const partsCharge = parseFloat(
+      this.configService.get<string>('BILLING_DEFAULT_PARTS_CHARGE') ?? '0',
+    );
+    const taxRate = parseFloat(
+      this.configService.get<string>('BILLING_TAX_RATE_PERCENT') ?? '15',
+    );
 
     const laborLineTotal = roundMoney(laborHours * laborRate);
     const partsLineTotal = roundMoney(partsCharge);
@@ -124,15 +141,24 @@ export class BillingWarrantyService {
     });
   }
 
-  async generateWarrantyPackFromInvoice(invoiceId: number, auth: AuthContext): Promise<WarrantyPackageEntity> {
+  async generateWarrantyPackFromInvoice(
+    invoiceId: number,
+    auth: AuthContext,
+  ): Promise<WarrantyPackageEntity> {
     const invoice = await this.findInvoice(invoiceId);
     const jobCard = await this.jobCardsService.findOne(invoice.jobCardId);
     if (jobCard.status !== 'completed') {
-      throw new BadRequestException('Warranty pack requires a completed job card.');
+      throw new BadRequestException(
+        'Warranty pack requires a completed job card.',
+      );
     }
-    const existing = await this.warrantyRepository.findOne({ where: { invoiceId } });
+    const existing = await this.warrantyRepository.findOne({
+      where: { invoiceId },
+    });
     if (existing) {
-      throw new ConflictException(`Warranty package already exists for invoice ${invoiceId}.`);
+      throw new ConflictException(
+        `Warranty package already exists for invoice ${invoiceId}.`,
+      );
     }
 
     const evidence = {
@@ -224,7 +250,9 @@ export class BillingWarrantyService {
     return row;
   }
 
-  async findWarrantyByInvoice(invoiceId: number): Promise<WarrantyPackageEntity | null> {
+  async findWarrantyByInvoice(
+    invoiceId: number,
+  ): Promise<WarrantyPackageEntity | null> {
     return this.warrantyRepository.findOne({
       where: { invoiceId },
       relations: ['invoice', 'jobCard'],

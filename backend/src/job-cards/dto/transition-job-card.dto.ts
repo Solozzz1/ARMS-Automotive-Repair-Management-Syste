@@ -10,4 +10,3 @@ export class TransitionJobCardDto {
   @MaxLength(400)
   comment?: string;
 }
-

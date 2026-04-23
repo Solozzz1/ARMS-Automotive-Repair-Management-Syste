@@ -5,11 +5,15 @@ import { AnalyticsReportingService } from './analytics-reporting.service';
 
 @Controller({ path: 'analytics-reporting', version: '1' })
 export class AnalyticsReportingController {
-  constructor(private readonly analyticsReportingService: AnalyticsReportingService) {}
+  constructor(
+    private readonly analyticsReportingService: AnalyticsReportingService,
+  ) {}
 
   @Get('kpis')
   @Roles(...ANALYTICS_READ_ROLES)
-  getKpis(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+  getKpis(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
     return this.analyticsReportingService.getKpis(branchId);
   }
 
@@ -19,4 +23,3 @@ export class AnalyticsReportingController {
     return this.analyticsReportingService.getBranchSummary();
   }
 }
-

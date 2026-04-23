@@ -6,4 +6,3 @@ export class AddJobCardNoteDto {
   @MaxLength(2000)
   note!: string;
 }
-

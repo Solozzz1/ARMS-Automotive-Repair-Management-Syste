@@ -8,4 +8,3 @@ export const ANALYTICS_READ_ROLES: ArmsRole[] = [
   'admin',
   'system_supervisor',
 ];
-

@@ -27,20 +27,30 @@ export class UserSeedService implements OnModuleInit {
 
     const loginId = this.config.get<string>('ARMS_SEED_DEV_LOGIN_ID')?.trim();
     const password = this.config.get<string>('ARMS_SEED_DEV_PASSWORD') ?? '';
-    const roleRaw = this.config.get<string>('ARMS_SEED_DEV_ROLE', 'service_manager')?.trim();
-    const branchRaw = this.config.get<string>('ARMS_SEED_DEV_BRANCH_ID', '1')?.trim();
+    const roleRaw = this.config
+      .get<string>('ARMS_SEED_DEV_ROLE', 'service_manager')
+      ?.trim();
+    const branchRaw = this.config
+      .get<string>('ARMS_SEED_DEV_BRANCH_ID', '1')
+      ?.trim();
 
     if (!loginId || !password) {
-      this.logger.warn('ARMS_SEED_DEV_USER is set but login id or password is missing; skipping seed.');
+      this.logger.warn(
+        'ARMS_SEED_DEV_USER is set but login id or password is missing; skipping seed.',
+      );
       return;
     }
     if (!isArmsRole(roleRaw)) {
-      this.logger.warn(`ARMS_SEED_DEV_ROLE "${roleRaw}" is not a valid ARMS role; skipping seed.`);
+      this.logger.warn(
+        `ARMS_SEED_DEV_ROLE "${roleRaw}" is not a valid ARMS role; skipping seed.`,
+      );
       return;
     }
     const branchId = parseInt(branchRaw ?? '1', 10);
     if (!Number.isFinite(branchId) || branchId < 1) {
-      this.logger.warn('ARMS_SEED_DEV_BRANCH_ID must be a positive integer; skipping seed.');
+      this.logger.warn(
+        'ARMS_SEED_DEV_BRANCH_ID must be a positive integer; skipping seed.',
+      );
       return;
     }
 
@@ -57,6 +67,8 @@ export class UserSeedService implements OnModuleInit {
         active: true,
       }),
     );
-    this.logger.log(`Seeded ARMS user "${loginId}" (role=${roleRaw}, branchId=${branchId}).`);
+    this.logger.log(
+      `Seeded ARMS user "${loginId}" (role=${roleRaw}, branchId=${branchId}).`,
+    );
   }
 }

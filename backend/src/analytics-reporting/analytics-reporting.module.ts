@@ -24,4 +24,3 @@ import { AnalyticsReportingService } from './analytics-reporting.service';
   providers: [AnalyticsReportingService],
 })
 export class AnalyticsReportingModule {}
-

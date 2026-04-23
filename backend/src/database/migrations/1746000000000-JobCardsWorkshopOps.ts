@@ -63,4 +63,3 @@ export class JobCardsWorkshopOps1746000000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "job_cards"`);
   }
 }
-

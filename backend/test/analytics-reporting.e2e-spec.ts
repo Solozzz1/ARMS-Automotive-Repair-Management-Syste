@@ -45,4 +45,3 @@ describe('AnalyticsReporting (e2e)', () => {
     expect(branches.body[0]).toHaveProperty('kpis');
   });
 });
-

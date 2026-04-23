@@ -19,7 +19,9 @@ export class PartTransferRequestEntity {
   @Column({ name: 'part_id', type: 'integer' })
   partId!: number;
 
-  @ManyToOne(() => PartEntity, (part) => part.transferRequests, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PartEntity, (part) => part.transferRequests, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'part_id' })
   part!: PartEntity;
 
@@ -61,4 +63,3 @@ export class PartTransferRequestEntity {
   @UpdateDateColumn({ type: 'datetime', name: 'updated_at' })
   updatedAt!: Date;
 }
-

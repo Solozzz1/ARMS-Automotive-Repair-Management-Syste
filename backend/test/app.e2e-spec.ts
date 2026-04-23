@@ -33,7 +33,9 @@ describe('AppController (e2e)', () => {
   });
 
   it('/auth-access/session (GET) should enforce auth headers', async () => {
-    await request(app.getHttpServer()).get('/api/v1/auth-access/session').expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth-access/session')
+      .expect(401);
 
     const response = await request(app.getHttpServer())
       .get('/api/v1/auth-access/session')

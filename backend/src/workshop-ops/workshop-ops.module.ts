@@ -10,4 +10,3 @@ import { WorkshopOpsService } from './workshop-ops.service';
   providers: [WorkshopOpsService],
 })
 export class WorkshopOpsModule {}
-

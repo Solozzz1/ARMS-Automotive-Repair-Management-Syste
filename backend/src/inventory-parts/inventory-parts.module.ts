@@ -10,7 +10,11 @@ import { InventoryPartsService } from './inventory-parts.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([PartEntity, BranchPartStockEntity, PartTransferRequestEntity]),
+    TypeOrmModule.forFeature([
+      PartEntity,
+      BranchPartStockEntity,
+      PartTransferRequestEntity,
+    ]),
     CustomerVehicleModule,
     AuditGovernanceModule,
   ],
@@ -18,4 +22,3 @@ import { InventoryPartsService } from './inventory-parts.service';
   providers: [InventoryPartsService],
 })
 export class InventoryPartsModule {}
-

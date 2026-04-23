@@ -70,7 +70,12 @@ describe('JobCards + WorkshopOps (e2e)', () => {
 
     const started = await request(app.getHttpServer())
       .post(`/api/v1/job-cards/${created.body.id}/transition`)
-      .set(authHeaders({ 'x-arms-role': 'technician', 'x-arms-user-id': 'tech-1' }))
+      .set(
+        authHeaders({
+          'x-arms-role': 'technician',
+          'x-arms-user-id': 'tech-1',
+        }),
+      )
       .send({ toStatus: 'in_progress', comment: 'Diagnostics started' })
       .expect(201);
 
@@ -78,7 +83,12 @@ describe('JobCards + WorkshopOps (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/job-cards/${created.body.id}/transition`)
-      .set(authHeaders({ 'x-arms-role': 'technician', 'x-arms-user-id': 'tech-1' }))
+      .set(
+        authHeaders({
+          'x-arms-role': 'technician',
+          'x-arms-user-id': 'tech-1',
+        }),
+      )
       .send({ toStatus: 'completed' })
       .expect(400);
 
@@ -92,4 +102,3 @@ describe('JobCards + WorkshopOps (e2e)', () => {
     expect(Array.isArray(dashboard.body.activeQueue)).toBe(true);
   });
 });
-

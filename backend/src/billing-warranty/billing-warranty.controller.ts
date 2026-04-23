@@ -10,12 +10,17 @@ import {
 } from '@nestjs/common';
 import { Roles } from '../auth-access/roles.decorator';
 import type { RequestWithAuth } from '../auth-access/request-with-auth';
-import { BILLING_READ_ROLES, BILLING_WRITE_ROLES } from './billing-warranty.roles';
+import {
+  BILLING_READ_ROLES,
+  BILLING_WRITE_ROLES,
+} from './billing-warranty.roles';
 import { BillingWarrantyService } from './billing-warranty.service';
 
 @Controller({ path: 'billing-warranty', version: '1' })
 export class BillingWarrantyController {
-  constructor(private readonly billingWarrantyService: BillingWarrantyService) {}
+  constructor(
+    private readonly billingWarrantyService: BillingWarrantyService,
+  ) {}
 
   @Post('invoices/from-job-card/:jobCardId')
   @HttpCode(HttpStatus.CREATED)
@@ -24,7 +29,10 @@ export class BillingWarrantyController {
     @Param('jobCardId', ParseIntPipe) jobCardId: number,
     @Req() req: RequestWithAuth,
   ) {
-    return this.billingWarrantyService.createInvoiceFromJobCard(jobCardId, req.authContext!);
+    return this.billingWarrantyService.createInvoiceFromJobCard(
+      jobCardId,
+      req.authContext!,
+    );
   }
 
   @Get('invoices/:id')
@@ -46,7 +54,10 @@ export class BillingWarrantyController {
     @Param('invoiceId', ParseIntPipe) invoiceId: number,
     @Req() req: RequestWithAuth,
   ) {
-    return this.billingWarrantyService.generateWarrantyPackFromInvoice(invoiceId, req.authContext!);
+    return this.billingWarrantyService.generateWarrantyPackFromInvoice(
+      invoiceId,
+      req.authContext!,
+    );
   }
 
   @Get('warranty-packs/by-invoice/:invoiceId')

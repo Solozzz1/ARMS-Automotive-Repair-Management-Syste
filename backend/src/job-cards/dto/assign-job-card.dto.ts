@@ -11,4 +11,3 @@ export class AssignJobCardDto {
   @MaxLength(24)
   bayNumber!: string;
 }
-

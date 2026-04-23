@@ -19,7 +19,13 @@ export class JobCardEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ name: 'card_number', type: 'varchar', length: 32, unique: true, nullable: true })
+  @Column({
+    name: 'card_number',
+    type: 'varchar',
+    length: 32,
+    unique: true,
+    nullable: true,
+  })
   cardNumber!: string | null;
 
   @Column({ name: 'customer_id', type: 'integer' })
@@ -52,7 +58,12 @@ export class JobCardEntity {
   @Column({ type: 'text' })
   complaint!: string;
 
-  @Column({ name: 'technician_id', type: 'varchar', length: 64, nullable: true })
+  @Column({
+    name: 'technician_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
   technicianId!: string | null;
 
   @Column({ name: 'bay_number', type: 'varchar', length: 24, nullable: true })
@@ -88,4 +99,3 @@ export class JobCardEntity {
   @OneToMany(() => JobCardStatusEventEntity, (event) => event.jobCard)
   statusEvents!: JobCardStatusEventEntity[];
 }
-

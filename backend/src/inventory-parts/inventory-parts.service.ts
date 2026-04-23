@@ -19,7 +19,10 @@ import { PartEntity } from './entities/part.entity';
 import { PartTransferRequestEntity } from './entities/part-transfer-request.entity';
 import { PartTransferStatus } from './inventory-parts.types';
 
-const ALLOWED_TRANSFER_TRANSITIONS: Record<PartTransferStatus, PartTransferStatus[]> = {
+const ALLOWED_TRANSFER_TRANSITIONS: Record<
+  PartTransferStatus,
+  PartTransferStatus[]
+> = {
   requested: ['approved', 'rejected'],
   approved: ['completed'],
   rejected: [],
@@ -42,7 +45,9 @@ export class InventoryPartsService {
 
   async createPart(dto: CreatePartDto, auth: AuthContext): Promise<PartEntity> {
     const partNumber = dto.partNumber.trim().toUpperCase();
-    const existing = await this.partRepository.findOne({ where: { partNumber } });
+    const existing = await this.partRepository.findOne({
+      where: { partNumber },
+    });
     if (existing) {
       throw new ConflictException(`Part number ${partNumber} already exists.`);
     }
@@ -77,7 +82,10 @@ export class InventoryPartsService {
     });
   }
 
-  async upsertStock(dto: UpsertStockDto, auth: AuthContext): Promise<BranchPartStockEntity> {
+  async upsertStock(
+    dto: UpsertStockDto,
+    auth: AuthContext,
+  ): Promise<BranchPartStockEntity> {
     await this.branchesService.ensureBranchExists(dto.branchId);
     await this.assertPartExists(dto.partId);
     let stock = await this.stockRepository.findOne({
@@ -127,7 +135,10 @@ export class InventoryPartsService {
     );
     const rows = await this.getStock(branchId);
     return rows
-      .filter((row) => row.quantityOnHand <= Math.max(row.reorderLevel, fallbackThreshold))
+      .filter(
+        (row) =>
+          row.quantityOnHand <= Math.max(row.reorderLevel, fallbackThreshold),
+      )
       .map((row) => ({
         stockId: row.id,
         branchId: row.branchId,
@@ -145,14 +156,21 @@ export class InventoryPartsService {
     auth: AuthContext,
   ): Promise<PartTransferRequestEntity> {
     if (dto.sourceBranchId === dto.destinationBranchId) {
-      throw new BadRequestException('Source and destination branch cannot be the same.');
+      throw new BadRequestException(
+        'Source and destination branch cannot be the same.',
+      );
     }
     await this.assertPartExists(dto.partId);
     await this.branchesService.ensureBranchExists(dto.sourceBranchId);
     await this.branchesService.ensureBranchExists(dto.destinationBranchId);
-    const sourceStock = await this.getOrCreateStock(dto.sourceBranchId, dto.partId);
+    const sourceStock = await this.getOrCreateStock(
+      dto.sourceBranchId,
+      dto.partId,
+    );
     if (sourceStock.quantityOnHand < dto.quantity) {
-      throw new BadRequestException('Source branch does not have enough stock for transfer.');
+      throw new BadRequestException(
+        'Source branch does not have enough stock for transfer.',
+      );
     }
 
     const created = await this.transferRepository.save(
@@ -203,13 +221,23 @@ export class InventoryPartsService {
     }
     if (dto.toStatus === 'completed') {
       if (transfer.approvedBy == null) {
-        throw new BadRequestException('Transfer must be approved before completion.');
+        throw new BadRequestException(
+          'Transfer must be approved before completion.',
+        );
       }
-      const sourceStock = await this.getOrCreateStock(transfer.sourceBranchId, transfer.partId);
+      const sourceStock = await this.getOrCreateStock(
+        transfer.sourceBranchId,
+        transfer.partId,
+      );
       if (sourceStock.quantityOnHand < transfer.quantity) {
-        throw new BadRequestException('Insufficient source stock to complete transfer.');
+        throw new BadRequestException(
+          'Insufficient source stock to complete transfer.',
+        );
       }
-      const destStock = await this.getOrCreateStock(transfer.destinationBranchId, transfer.partId);
+      const destStock = await this.getOrCreateStock(
+        transfer.destinationBranchId,
+        transfer.partId,
+      );
       sourceStock.quantityOnHand -= transfer.quantity;
       destStock.quantityOnHand += transfer.quantity;
       await this.stockRepository.save(sourceStock);
@@ -228,7 +256,9 @@ export class InventoryPartsService {
     return this.findTransferById(saved.id);
   }
 
-  async listTransferRequests(status?: PartTransferStatus): Promise<PartTransferRequestEntity[]> {
+  async listTransferRequests(
+    status?: PartTransferStatus,
+  ): Promise<PartTransferRequestEntity[]> {
     const where = status ? { status } : {};
     return this.transferRepository.find({
       where,
@@ -246,8 +276,13 @@ export class InventoryPartsService {
     return row;
   }
 
-  private async getOrCreateStock(branchId: number, partId: number): Promise<BranchPartStockEntity> {
-    let row = await this.stockRepository.findOne({ where: { branchId, partId } });
+  private async getOrCreateStock(
+    branchId: number,
+    partId: number,
+  ): Promise<BranchPartStockEntity> {
+    let row = await this.stockRepository.findOne({
+      where: { branchId, partId },
+    });
     if (!row) {
       row = await this.stockRepository.save(
         this.stockRepository.create({
@@ -262,14 +297,19 @@ export class InventoryPartsService {
   }
 
   private async findStockRow(id: number): Promise<BranchPartStockEntity> {
-    const row = await this.stockRepository.findOne({ where: { id }, relations: ['branch', 'part'] });
+    const row = await this.stockRepository.findOne({
+      where: { id },
+      relations: ['branch', 'part'],
+    });
     if (!row) {
       throw new NotFoundException(`Stock row ${id} not found.`);
     }
     return row;
   }
 
-  private async findTransferById(id: number): Promise<PartTransferRequestEntity> {
+  private async findTransferById(
+    id: number,
+  ): Promise<PartTransferRequestEntity> {
     const row = await this.transferRepository.findOne({
       where: { id },
       relations: ['part', 'sourceBranch', 'destinationBranch'],
@@ -280,4 +320,3 @@ export class InventoryPartsService {
     return row;
   }
 }
-

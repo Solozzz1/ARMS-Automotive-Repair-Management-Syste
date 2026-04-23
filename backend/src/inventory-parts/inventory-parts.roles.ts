@@ -22,4 +22,3 @@ export const INVENTORY_TRANSFER_APPROVER_ROLES: ArmsRole[] = [
   'admin',
   'system_supervisor',
 ];
-

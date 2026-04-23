@@ -30,39 +30,80 @@ export class AnalyticsReportingService {
   async getKpis(branchId?: number) {
     const where = branchId ? { branchId } : {};
     const jobCards = await this.jobCardRepository.find({ where, take: 1000 });
-    const invoices = await this.invoiceRepository.find({ where, relations: ['jobCard'], take: 1000 });
+    const invoices = await this.invoiceRepository.find({
+      where,
+      relations: ['jobCard'],
+      take: 1000,
+    });
     const stocks = await this.stockRepository.find({ where, take: 1000 });
     const warrantyPacks = await this.warrantyRepository.find({ take: 1000 });
 
-    const completedJobs = jobCards.filter((j) => j.status === 'completed' && j.completedAt);
+    const completedJobs = jobCards.filter(
+      (j) => j.status === 'completed' && j.completedAt,
+    );
     const cycleMinutes = completedJobs.map((j) =>
-      Math.max(0, Math.floor((+new Date(j.completedAt as Date) - +new Date(j.createdAt)) / 60000)),
+      Math.max(
+        0,
+        Math.floor(
+          (+new Date(j.completedAt as Date) - +new Date(j.createdAt)) / 60000,
+        ),
+      ),
     );
     const meanRepairCycleTimeMinutes = cycleMinutes.length
-      ? Math.round(cycleMinutes.reduce((a, b) => a + b, 0) / cycleMinutes.length)
+      ? Math.round(
+          cycleMinutes.reduce((a, b) => a + b, 0) / cycleMinutes.length,
+        )
       : 0;
 
-    const activeStatuses = new Set(['open', 'assigned', 'in_progress', 'on_hold', 'qc_pending']);
+    const activeStatuses = new Set([
+      'open',
+      'assigned',
+      'in_progress',
+      'on_hold',
+      'qc_pending',
+    ]);
     const activeJobs = jobCards.filter((j) => activeStatuses.has(j.status));
-    const bayCapacity = parseInt(this.configService.get<string>('WORKSHOP_BAY_CAPACITY') ?? '10', 10);
-    const baysInUse = new Set(activeJobs.map((j) => j.bayNumber).filter(Boolean)).size;
-    const bayUtilizationPercentage = bayCapacity > 0 ? Math.min(100, Math.round((baysInUse / bayCapacity) * 100)) : 0;
+    const bayCapacity = parseInt(
+      this.configService.get<string>('WORKSHOP_BAY_CAPACITY') ?? '10',
+      10,
+    );
+    const baysInUse = new Set(
+      activeJobs.map((j) => j.bayNumber).filter(Boolean),
+    ).size;
+    const bayUtilizationPercentage =
+      bayCapacity > 0
+        ? Math.min(100, Math.round((baysInUse / bayCapacity) * 100))
+        : 0;
 
-    const lowStockCount = stocks.filter((s) => s.quantityOnHand <= s.reorderLevel).length;
+    const lowStockCount = stocks.filter(
+      (s) => s.quantityOnHand <= s.reorderLevel,
+    ).length;
     const partsStockOutIncidenceRate =
-      stocks.length > 0 ? Number(((lowStockCount / stocks.length) * 100).toFixed(2)) : 0;
+      stocks.length > 0
+        ? Number(((lowStockCount / stocks.length) * 100).toFixed(2))
+        : 0;
 
     const invoiceMinutes = invoices
       .filter((inv) => inv.jobCard?.completedAt)
       .map((inv) =>
-        Math.max(0, Math.floor((+new Date(inv.issuedAt) - +new Date(inv.jobCard.completedAt as Date)) / 60000)),
+        Math.max(
+          0,
+          Math.floor(
+            (+new Date(inv.issuedAt) -
+              +new Date(inv.jobCard.completedAt as Date)) /
+              60000,
+          ),
+        ),
       );
     const invoiceTurnaroundTimeMinutes = invoiceMinutes.length
-      ? Math.round(invoiceMinutes.reduce((a, b) => a + b, 0) / invoiceMinutes.length)
+      ? Math.round(
+          invoiceMinutes.reduce((a, b) => a + b, 0) / invoiceMinutes.length,
+        )
       : 0;
 
     const warrantyClaimRejectionRate = 0;
-    const fleetBillingConsolidationCycleTimeMinutes = invoiceTurnaroundTimeMinutes;
+    const fleetBillingConsolidationCycleTimeMinutes =
+      invoiceTurnaroundTimeMinutes;
 
     const recentAudit = await this.auditRepository.find({
       order: { createdAt: 'DESC' },
@@ -107,7 +148,9 @@ export class AnalyticsReportingService {
   }
 
   async getBranchSummary() {
-    const branches = await this.branchRepository.find({ order: { code: 'ASC' } });
+    const branches = await this.branchRepository.find({
+      order: { code: 'ASC' },
+    });
     const summaries = [];
     for (const branch of branches) {
       const data = await this.getKpis(branch.id);
@@ -120,4 +163,3 @@ export class AnalyticsReportingService {
     return summaries;
   }
 }
-

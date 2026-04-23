@@ -29,7 +29,9 @@ describe('CustomerVehicle (e2e)', () => {
       .set(authHeaders())
       .expect(200);
     expect(branchesRes.body.length).toBeGreaterThanOrEqual(2);
-    const hqId = branchesRes.body.find((b: { code: string }) => b.code === 'HQ')?.id;
+    const hqId = branchesRes.body.find(
+      (b: { code: string }) => b.code === 'HQ',
+    )?.id;
     expect(hqId).toBe(1);
 
     const createCustomer = await request(app.getHttpServer())
@@ -72,7 +74,9 @@ describe('CustomerVehicle (e2e)', () => {
       .query({ q: '771234' })
       .set(authHeaders())
       .expect(200);
-    expect(searchCustomer.body.some((c: { id: number }) => c.id === customerId)).toBe(true);
+    expect(
+      searchCustomer.body.some((c: { id: number }) => c.id === customerId),
+    ).toBe(true);
 
     const profile = await request(app.getHttpServer())
       .get(`/api/v1/customers/cross-branch/${customerId}`)
@@ -86,9 +90,11 @@ describe('CustomerVehicle (e2e)', () => {
       .query({ q: 'abc' })
       .set(authHeaders())
       .expect(200);
-    expect(searchVehicle.body.some((v: { id: number }) => v.id === createVehicle.body.id)).toBe(
-      true,
-    );
+    expect(
+      searchVehicle.body.some(
+        (v: { id: number }) => v.id === createVehicle.body.id,
+      ),
+    ).toBe(true);
   });
 
   it('rejects vehicle duplicate plate at same branch', async () => {

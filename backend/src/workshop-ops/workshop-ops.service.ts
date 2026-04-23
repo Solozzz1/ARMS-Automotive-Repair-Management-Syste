@@ -35,7 +35,13 @@ export class WorkshopOpsService {
       cancelled: 0,
     };
 
-    const activeStatuses = new Set(['open', 'assigned', 'in_progress', 'on_hold', 'qc_pending']);
+    const activeStatuses = new Set([
+      'open',
+      'assigned',
+      'in_progress',
+      'on_hold',
+      'qc_pending',
+    ]);
     const bayLoad = new Map<string, number>();
     const technicianLoad = new Map<string, number>();
 
@@ -46,7 +52,10 @@ export class WorkshopOpsService {
           bayLoad.set(row.bayNumber, (bayLoad.get(row.bayNumber) ?? 0) + 1);
         }
         if (row.technicianId) {
-          technicianLoad.set(row.technicianId, (technicianLoad.get(row.technicianId) ?? 0) + 1);
+          technicianLoad.set(
+            row.technicianId,
+            (technicianLoad.get(row.technicianId) ?? 0) + 1,
+          );
         }
       }
     }
@@ -63,12 +72,21 @@ export class WorkshopOpsService {
         vehiclePlate: row.vehicle.registrationPlate,
         technicianId: row.technicianId,
         bayNumber: row.bayNumber,
-        ageMinutes: Math.max(0, Math.floor((Date.now() - +new Date(row.createdAt)) / 60000)),
+        ageMinutes: Math.max(
+          0,
+          Math.floor((Date.now() - +new Date(row.createdAt)) / 60000),
+        ),
       }));
 
-    const bayCapacity = parseInt(this.configService.get<string>('WORKSHOP_BAY_CAPACITY') ?? '10', 10);
+    const bayCapacity = parseInt(
+      this.configService.get<string>('WORKSHOP_BAY_CAPACITY') ?? '10',
+      10,
+    );
     const baysInUse = bayLoad.size;
-    const bayUtilizationPercent = bayCapacity > 0 ? Math.min(100, Math.round((baysInUse / bayCapacity) * 100)) : 0;
+    const bayUtilizationPercent =
+      bayCapacity > 0
+        ? Math.min(100, Math.round((baysInUse / bayCapacity) * 100))
+        : 0;
 
     return {
       branchId: query.branchId ?? null,
@@ -84,12 +102,15 @@ export class WorkshopOpsService {
         percent: bayUtilizationPercent,
         perBay: [...bayLoad.entries()].map(([bay, load]) => ({ bay, load })),
       },
-      technicianWorkload: [...technicianLoad.entries()].map(([technicianId, activeCards]) => ({
-        technicianId,
-        activeCards,
-      })),
-      activeQueue: queue.sort((a, b) => b.ageMinutes - a.ageMinutes).slice(0, 50),
+      technicianWorkload: [...technicianLoad.entries()].map(
+        ([technicianId, activeCards]) => ({
+          technicianId,
+          activeCards,
+        }),
+      ),
+      activeQueue: queue
+        .sort((a, b) => b.ageMinutes - a.ageMinutes)
+        .slice(0, 50),
     };
   }
 }
-

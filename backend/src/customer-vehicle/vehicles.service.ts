@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
@@ -23,7 +27,10 @@ export class VehiclesService {
     return plate.trim().toUpperCase();
   }
 
-  async create(dto: CreateVehicleDto, auth: AuthContext): Promise<VehicleEntity> {
+  async create(
+    dto: CreateVehicleDto,
+    auth: AuthContext,
+  ): Promise<VehicleEntity> {
     await this.customersService.assertCustomerExists(dto.customerId);
     await this.branchesService.ensureBranchExists(dto.branchId);
     const plate = this.normalizePlate(dto.registrationPlate);
@@ -50,12 +57,19 @@ export class VehiclesService {
       actorRole: auth.role,
       actorId: auth.userId,
       resource: `vehicles/${saved.id}`,
-      details: JSON.stringify({ customerId: saved.customerId, branchId: saved.branchId }),
+      details: JSON.stringify({
+        customerId: saved.customerId,
+        branchId: saved.branchId,
+      }),
     });
     return this.findOne(saved.id);
   }
 
-  async update(id: number, dto: UpdateVehicleDto, auth: AuthContext): Promise<VehicleEntity> {
+  async update(
+    id: number,
+    dto: UpdateVehicleDto,
+    auth: AuthContext,
+  ): Promise<VehicleEntity> {
     const existing = await this.vehicleRepository.findOne({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Vehicle ${id} not found`);
@@ -84,7 +98,8 @@ export class VehiclesService {
     if (dto.make != null) existing.make = dto.make.trim();
     if (dto.model != null) existing.model = dto.model.trim();
     if (dto.year !== undefined) existing.year = dto.year ?? null;
-    if (dto.vin !== undefined) existing.vin = dto.vin?.trim().toUpperCase() ?? null;
+    if (dto.vin !== undefined)
+      existing.vin = dto.vin?.trim().toUpperCase() ?? null;
     const saved = await this.vehicleRepository.save(existing);
     await this.auditGovernanceService.recordEvent({
       eventType: 'vehicle_updated',

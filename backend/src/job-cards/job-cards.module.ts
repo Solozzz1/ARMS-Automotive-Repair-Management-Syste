@@ -18,4 +18,3 @@ import { JobCardsService } from './job-cards.service';
   exports: [JobCardsService, TypeOrmModule],
 })
 export class JobCardsModule {}
-

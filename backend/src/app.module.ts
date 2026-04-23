@@ -29,7 +29,9 @@ import { ComplianceHardeningModule } from './compliance-hardening/compliance-har
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const env = config.get<string>('NODE_ENV', 'development').toLowerCase();
-        const location = config.get<string>('SQLITE_PATH') ?? join(process.cwd(), `arms.${env}.sqlite`);
+        const location =
+          config.get<string>('SQLITE_PATH') ??
+          join(process.cwd(), `arms.${env}.sqlite`);
         return {
           type: 'sqljs' as const,
           location,

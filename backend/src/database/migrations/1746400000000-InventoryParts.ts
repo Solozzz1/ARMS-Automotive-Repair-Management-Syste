@@ -64,4 +64,3 @@ export class InventoryParts1746400000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "parts"`);
   }
 }
-

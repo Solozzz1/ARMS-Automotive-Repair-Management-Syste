@@ -20,7 +20,10 @@ export class CustomersService {
     private readonly auditGovernanceService: AuditGovernanceService,
   ) {}
 
-  async create(dto: CreateCustomerDto, auth: AuthContext): Promise<CustomerEntity> {
+  async create(
+    dto: CreateCustomerDto,
+    auth: AuthContext,
+  ): Promise<CustomerEntity> {
     await this.branchesService.ensureBranchExists(dto.branchId);
     const row = this.customerRepository.create({
       branchId: dto.branchId,
@@ -39,7 +42,11 @@ export class CustomersService {
     return this.findOne(saved.id);
   }
 
-  async update(id: number, dto: UpdateCustomerDto, auth: AuthContext): Promise<CustomerEntity> {
+  async update(
+    id: number,
+    dto: UpdateCustomerDto,
+    auth: AuthContext,
+  ): Promise<CustomerEntity> {
     const existing = await this.customerRepository.findOne({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Customer ${id} not found`);
@@ -115,24 +122,35 @@ export class CustomersService {
       relations: ['branch'],
       order: { id: 'ASC' },
     });
-    const branchMap = new Map<number, { id: number; code: string; name: string }>();
+    const branchMap = new Map<
+      number,
+      { id: number; code: string; name: string }
+    >();
     branchMap.set(customer.branch.id, {
       id: customer.branch.id,
       code: customer.branch.code,
       name: customer.branch.name,
     });
     for (const v of vehicles) {
-      branchMap.set(v.branch.id, { id: v.branch.id, code: v.branch.code, name: v.branch.name });
+      branchMap.set(v.branch.id, {
+        id: v.branch.id,
+        code: v.branch.code,
+        name: v.branch.name,
+      });
     }
     return {
       customer,
       vehicles,
-      registeredBranches: [...branchMap.values()].sort((a, b) => a.code.localeCompare(b.code)),
+      registeredBranches: [...branchMap.values()].sort((a, b) =>
+        a.code.localeCompare(b.code),
+      ),
     };
   }
 
   async assertCustomerExists(customerId: number): Promise<CustomerEntity> {
-    const c = await this.customerRepository.findOne({ where: { id: customerId } });
+    const c = await this.customerRepository.findOne({
+      where: { id: customerId },
+    });
     if (!c) {
       throw new NotFoundException(`Customer ${customerId} not found`);
     }

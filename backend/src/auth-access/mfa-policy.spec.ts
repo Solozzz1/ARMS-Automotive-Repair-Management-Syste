@@ -8,7 +8,10 @@ import {
 } from './mfa-policy';
 
 function makeConfig(partial: Record<string, string>): ConfigService {
-  return { get: (key: string, defaultValue?: string) => partial[key] ?? defaultValue ?? '' } as ConfigService;
+  return {
+    get: (key: string, defaultValue?: string) =>
+      partial[key] ?? defaultValue ?? '',
+  } as ConfigService;
 }
 
 describe('mfa-policy', () => {
@@ -26,7 +29,9 @@ describe('mfa-policy', () => {
   });
 
   it('getMfaMode normalizes', () => {
-    expect(getMfaMode(makeConfig({ ARMS_MFA_MODE: 'ENFORCE' }))).toBe('enforce');
+    expect(getMfaMode(makeConfig({ ARMS_MFA_MODE: 'ENFORCE' }))).toBe(
+      'enforce',
+    );
   });
 
   it('isMfaVerifiedHeader accepts true, 1, yes', () => {

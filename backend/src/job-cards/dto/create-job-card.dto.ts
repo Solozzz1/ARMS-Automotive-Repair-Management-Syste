@@ -1,4 +1,11 @@
-import { IsIn, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { JOB_CARD_PRIORITIES } from '../job-card.types';
 
@@ -24,4 +31,3 @@ export class CreateJobCardDto {
   @MaxLength(2000)
   complaint!: string;
 }
-

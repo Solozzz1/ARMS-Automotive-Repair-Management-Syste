@@ -37,7 +37,10 @@ export function parseMfaPrivilegedRoles(
 }
 
 export function getMfaMode(config: ConfigService): string {
-  return config.get<string>('ARMS_MFA_MODE', 'policy_only').trim().toLowerCase();
+  return config
+    .get<string>('ARMS_MFA_MODE', 'policy_only')
+    .trim()
+    .toLowerCase();
 }
 
 export function isMfaVerifiedHeader(

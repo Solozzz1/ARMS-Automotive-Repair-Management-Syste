@@ -21,9 +21,13 @@ import { UserSeedService } from './user-seed.service';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const secret = config.get<string>('ARMS_JWT_SECRET', '')?.trim();
-        const nodeEnv = config.get<string>('NODE_ENV', 'development').toLowerCase();
+        const nodeEnv = config
+          .get<string>('NODE_ENV', 'development')
+          .toLowerCase();
         if (!secret && nodeEnv === 'production') {
-          throw new Error('ARMS_JWT_SECRET is required when NODE_ENV=production');
+          throw new Error(
+            'ARMS_JWT_SECRET is required when NODE_ENV=production',
+          );
         }
         const expiresRaw = config.get<string>('ARMS_JWT_EXPIRES_IN', '8h');
         return {

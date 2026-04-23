@@ -1,4 +1,10 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { BranchPartStockEntity } from './branch-part-stock.entity';
 import { PartTransferRequestEntity } from './part-transfer-request.entity';
 
@@ -16,7 +22,13 @@ export class PartEntity {
   @Column({ type: 'text', nullable: true })
   description!: string | null;
 
-  @Column({ name: 'unit_cost', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'unit_cost',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
   unitCost!: string;
 
   @CreateDateColumn({ type: 'datetime', name: 'created_at' })
@@ -28,4 +40,3 @@ export class PartEntity {
   @OneToMany(() => PartTransferRequestEntity, (request) => request.part)
   transferRequests!: PartTransferRequestEntity[];
 }
-

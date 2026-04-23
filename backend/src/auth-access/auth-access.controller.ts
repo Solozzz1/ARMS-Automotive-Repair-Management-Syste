@@ -5,7 +5,9 @@ import type { RequestWithAuth } from './request-with-auth';
 
 @Controller({ path: 'auth-access', version: '1' })
 export class AuthAccessController {
-  constructor(private readonly auditGovernanceService: AuditGovernanceService) {}
+  constructor(
+    private readonly auditGovernanceService: AuditGovernanceService,
+  ) {}
 
   @Get('session')
   getSession(@Req() request: RequestWithAuth) {

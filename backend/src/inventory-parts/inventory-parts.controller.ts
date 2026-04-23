@@ -50,21 +50,31 @@ export class InventoryPartsController {
 
   @Get('stock')
   @Roles(...INVENTORY_READ_ROLES)
-  getStock(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+  getStock(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
     return this.inventoryPartsService.getStock(branchId);
   }
 
   @Get('low-stock-alerts')
   @Roles(...INVENTORY_READ_ROLES)
-  getLowStockAlerts(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+  getLowStockAlerts(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
     return this.inventoryPartsService.getLowStockAlerts(branchId);
   }
 
   @Post('transfers')
   @HttpCode(HttpStatus.CREATED)
   @Roles(...INVENTORY_WRITE_ROLES)
-  createTransferRequest(@Body() dto: CreateTransferRequestDto, @Req() req: RequestWithAuth) {
-    return this.inventoryPartsService.createTransferRequest(dto, req.authContext!);
+  createTransferRequest(
+    @Body() dto: CreateTransferRequestDto,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.inventoryPartsService.createTransferRequest(
+      dto,
+      req.authContext!,
+    );
   }
 
   @Post('transfers/:id/transition')
@@ -75,7 +85,11 @@ export class InventoryPartsController {
     @Body() dto: TransitionTransferDto,
     @Req() req: RequestWithAuth,
   ) {
-    return this.inventoryPartsService.transitionTransfer(id, dto, req.authContext!);
+    return this.inventoryPartsService.transitionTransfer(
+      id,
+      dto,
+      req.authContext!,
+    );
   }
 
   @Get('transfers')
@@ -84,4 +98,3 @@ export class InventoryPartsController {
     return this.inventoryPartsService.listTransferRequests(status);
   }
 }
-

@@ -9,8 +9,9 @@ export class WorkshopOpsController {
 
   @Get('dashboard')
   @Roles(...WORKSHOP_OPS_READ_ROLES)
-  dashboard(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+  dashboard(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
     return this.workshopOpsService.getDashboard({ branchId });
   }
 }
-

@@ -103,4 +103,3 @@ describe('InventoryParts (e2e)', () => {
     expect(branch2.quantityOnHand).toBe(7);
   });
 });
-

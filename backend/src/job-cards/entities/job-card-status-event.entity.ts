@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { JobCardEntity } from './job-card.entity';
 import type { JobCardStatus } from '../job-card.types';
 
@@ -10,7 +17,9 @@ export class JobCardStatusEventEntity {
   @Column({ name: 'job_card_id', type: 'integer' })
   jobCardId!: number;
 
-  @ManyToOne(() => JobCardEntity, (jobCard) => jobCard.statusEvents, { onDelete: 'CASCADE' })
+  @ManyToOne(() => JobCardEntity, (jobCard) => jobCard.statusEvents, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'job_card_id' })
   jobCard!: JobCardEntity;
 
@@ -32,4 +41,3 @@ export class JobCardStatusEventEntity {
   @CreateDateColumn({ type: 'datetime', name: 'created_at' })
   createdAt!: Date;
 }
-

@@ -15,7 +15,9 @@ export class BranchesService {
   }
 
   async ensureBranchExists(branchId: number): Promise<BranchEntity> {
-    const branch = await this.branchRepository.findOne({ where: { id: branchId } });
+    const branch = await this.branchRepository.findOne({
+      where: { id: branchId },
+    });
     if (!branch) {
       throw new NotFoundException(`Branch ${branchId} not found`);
     }

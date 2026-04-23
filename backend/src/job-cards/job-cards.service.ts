@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
@@ -37,15 +41,27 @@ export class JobCardsService {
     private readonly auditGovernanceService: AuditGovernanceService,
   ) {}
 
-  async create(dto: CreateJobCardDto, auth: AuthContext): Promise<JobCardEntity> {
-    const customer = await this.customersService.assertCustomerExists(dto.customerId);
+  async create(
+    dto: CreateJobCardDto,
+    auth: AuthContext,
+  ): Promise<JobCardEntity> {
+    const customer = await this.customersService.assertCustomerExists(
+      dto.customerId,
+    );
     const vehicle = await this.vehiclesService.findOne(dto.vehicleId);
     await this.branchesService.ensureBranchExists(dto.branchId);
     if (vehicle.customerId !== dto.customerId) {
-      throw new BadRequestException('Vehicle does not belong to the selected customer.');
+      throw new BadRequestException(
+        'Vehicle does not belong to the selected customer.',
+      );
     }
-    if (customer.branchId !== dto.branchId || vehicle.branchId !== dto.branchId) {
-      throw new BadRequestException('Customer and vehicle must match the selected branch.');
+    if (
+      customer.branchId !== dto.branchId ||
+      vehicle.branchId !== dto.branchId
+    ) {
+      throw new BadRequestException(
+        'Customer and vehicle must match the selected branch.',
+      );
     }
 
     let jobCard = this.jobCardRepository.create({
@@ -86,16 +102,25 @@ export class JobCardsService {
       actorRole: auth.role,
       actorId: auth.userId,
       resource: `job-cards/${jobCard.id}`,
-      details: JSON.stringify({ cardNumber: jobCard.cardNumber, branchId: jobCard.branchId }),
+      details: JSON.stringify({
+        cardNumber: jobCard.cardNumber,
+        branchId: jobCard.branchId,
+      }),
     });
 
     return this.findOne(jobCard.id);
   }
 
-  async assign(id: number, dto: AssignJobCardDto, auth: AuthContext): Promise<JobCardEntity> {
+  async assign(
+    id: number,
+    dto: AssignJobCardDto,
+    auth: AuthContext,
+  ): Promise<JobCardEntity> {
     const jobCard = await this.findByIdOrFail(id);
     if (jobCard.status !== 'open' && jobCard.status !== 'on_hold') {
-      throw new BadRequestException(`Job card can only be assigned from open/on_hold. Current: ${jobCard.status}`);
+      throw new BadRequestException(
+        `Job card can only be assigned from open/on_hold. Current: ${jobCard.status}`,
+      );
     }
     const fromStatus = jobCard.status;
     jobCard.status = 'assigned';
@@ -104,24 +129,39 @@ export class JobCardsService {
     jobCard.assignedBy = auth.userId;
     jobCard.assignedAt = new Date();
     await this.jobCardRepository.save(jobCard);
-    await this.recordStatusEvent(jobCard.id, fromStatus, 'assigned', auth, 'Assigned technician and bay');
+    await this.recordStatusEvent(
+      jobCard.id,
+      fromStatus,
+      'assigned',
+      auth,
+      'Assigned technician and bay',
+    );
     await this.auditGovernanceService.recordEvent({
       eventType: 'job_card_assigned',
       actorRole: auth.role,
       actorId: auth.userId,
       resource: `job-cards/${jobCard.id}`,
-      details: JSON.stringify({ technicianId: jobCard.technicianId, bayNumber: jobCard.bayNumber }),
+      details: JSON.stringify({
+        technicianId: jobCard.technicianId,
+        bayNumber: jobCard.bayNumber,
+      }),
     });
     return this.findOne(jobCard.id);
   }
 
-  async transition(id: number, dto: TransitionJobCardDto, auth: AuthContext): Promise<JobCardEntity> {
+  async transition(
+    id: number,
+    dto: TransitionJobCardDto,
+    auth: AuthContext,
+  ): Promise<JobCardEntity> {
     const jobCard = await this.findByIdOrFail(id);
     const fromStatus = jobCard.status;
     const toStatus = dto.toStatus;
     const allowed = ALLOWED_TRANSITIONS[fromStatus];
     if (!allowed.includes(toStatus)) {
-      throw new BadRequestException(`Invalid status transition from ${fromStatus} to ${toStatus}.`);
+      throw new BadRequestException(
+        `Invalid status transition from ${fromStatus} to ${toStatus}.`,
+      );
     }
 
     if (toStatus === 'in_progress' && !jobCard.technicianId) {
@@ -137,18 +177,32 @@ export class JobCardsService {
       jobCard.closedBy = auth.userId;
     }
     await this.jobCardRepository.save(jobCard);
-    await this.recordStatusEvent(jobCard.id, fromStatus, toStatus, auth, dto.comment);
+    await this.recordStatusEvent(
+      jobCard.id,
+      fromStatus,
+      toStatus,
+      auth,
+      dto.comment,
+    );
     await this.auditGovernanceService.recordEvent({
       eventType: 'job_card_status_changed',
       actorRole: auth.role,
       actorId: auth.userId,
       resource: `job-cards/${jobCard.id}`,
-      details: JSON.stringify({ fromStatus, toStatus, comment: dto.comment ?? null }),
+      details: JSON.stringify({
+        fromStatus,
+        toStatus,
+        comment: dto.comment ?? null,
+      }),
     });
     return this.findOne(jobCard.id);
   }
 
-  async addNote(id: number, dto: AddJobCardNoteDto, auth: AuthContext): Promise<JobCardEntity> {
+  async addNote(
+    id: number,
+    dto: AddJobCardNoteDto,
+    auth: AuthContext,
+  ): Promise<JobCardEntity> {
     const jobCard = await this.findByIdOrFail(id);
     const next = dto.note.trim();
     jobCard.notes = jobCard.notes ? `${jobCard.notes}\n${next}` : next;
@@ -236,4 +290,3 @@ export class JobCardsService {
     return row;
   }
 }
-

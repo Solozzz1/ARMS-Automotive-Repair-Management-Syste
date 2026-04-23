@@ -25,7 +25,11 @@ describe('BillingWarranty (e2e)', () => {
     const customer = await request(app.getHttpServer())
       .post('/api/v1/customers')
       .set(auth())
-      .send({ branchId: 1, fullName: 'Billing Customer', phone: '+263770999888' })
+      .send({
+        branchId: 1,
+        fullName: 'Billing Customer',
+        phone: '+263770999888',
+      })
       .expect(201);
     const vehicle = await request(app.getHttpServer())
       .post('/api/v1/vehicles')
@@ -81,11 +85,17 @@ describe('BillingWarranty (e2e)', () => {
     expect(invoiceRes.body.invoiceNumber).toContain('ARMS-INV-');
     expect(invoiceRes.body.lineItems.length).toBe(2);
     const war = await request(app.getHttpServer())
-      .post(`/api/v1/billing-warranty/warranty-packs/from-invoice/${invoiceRes.body.id}`)
+      .post(
+        `/api/v1/billing-warranty/warranty-packs/from-invoice/${invoiceRes.body.id}`,
+      )
       .set(auth('finance', 'finance-e2e'))
       .expect(201);
     expect(war.body.packageReference).toContain('ARMS-WAR-');
-    const parsed = JSON.parse(war.body.evidenceJson) as { checklist: string[] };
+    const evidenceJson = war.body.evidenceJson;
+    if (typeof evidenceJson !== 'string') {
+      throw new Error('Expected evidenceJson to be a string');
+    }
+    const parsed = JSON.parse(evidenceJson) as { checklist: string[] };
     expect(parsed.checklist.length).toBeGreaterThan(0);
   });
 

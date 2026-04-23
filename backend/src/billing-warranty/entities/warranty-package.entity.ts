@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { InvoiceEntity } from './invoice.entity';
 import { JobCardEntity } from '../../job-cards/entities/job-card.entity';
 import type { WarrantyPackageStatus } from '../billing-warranty.types';
@@ -8,7 +15,12 @@ export class WarrantyPackageEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ name: 'package_reference', type: 'varchar', length: 32, unique: true })
+  @Column({
+    name: 'package_reference',
+    type: 'varchar',
+    length: 32,
+    unique: true,
+  })
   packageReference!: string;
 
   @Column({ name: 'invoice_id', type: 'integer', unique: true })

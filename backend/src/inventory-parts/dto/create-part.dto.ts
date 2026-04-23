@@ -1,4 +1,11 @@
-import { IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreatePartDto {
   @IsString()
@@ -21,4 +28,3 @@ export class CreatePartDto {
   @Min(0)
   unitCost?: number;
 }
-

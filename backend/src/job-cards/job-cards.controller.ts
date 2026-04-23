@@ -16,7 +16,11 @@ import { AddJobCardNoteDto } from './dto/add-job-card-note.dto';
 import { AssignJobCardDto } from './dto/assign-job-card.dto';
 import { CreateJobCardDto } from './dto/create-job-card.dto';
 import { TransitionJobCardDto } from './dto/transition-job-card.dto';
-import { JOB_CARD_READ_ROLES, JOB_CARD_TRANSITION_ROLES, JOB_CARD_WRITE_ROLES } from './job-card.roles';
+import {
+  JOB_CARD_READ_ROLES,
+  JOB_CARD_TRANSITION_ROLES,
+  JOB_CARD_WRITE_ROLES,
+} from './job-card.roles';
 import { JobCardsService } from './job-cards.service';
 
 @Controller({ path: 'job-cards', version: '1' })
@@ -84,4 +88,3 @@ export class JobCardsController {
     return this.jobCardsService.findOne(id);
   }
 }
-

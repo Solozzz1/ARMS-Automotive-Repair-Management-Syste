@@ -21,7 +21,9 @@ export class AuthAccessGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
-    request.authContext = await this.authAccessService.resolveRequestContext(request.headers);
+    request.authContext = await this.authAccessService.resolveRequestContext(
+      request.headers,
+    );
     return true;
   }
 }

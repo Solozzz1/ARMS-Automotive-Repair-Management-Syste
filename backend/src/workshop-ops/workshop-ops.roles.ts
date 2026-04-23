@@ -8,4 +8,3 @@ export const WORKSHOP_OPS_READ_ROLES: ArmsRole[] = [
   'admin',
   'system_supervisor',
 ];
-

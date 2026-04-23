@@ -13,7 +13,10 @@ import {
 } from '@nestjs/common';
 import { Roles } from '../auth-access/roles.decorator';
 import type { RequestWithAuth } from '../auth-access/request-with-auth';
-import { CUSTOMER_VEHICLE_READ_ROLES, CUSTOMER_VEHICLE_WRITE_ROLES } from './customer-vehicle.roles';
+import {
+  CUSTOMER_VEHICLE_READ_ROLES,
+  CUSTOMER_VEHICLE_WRITE_ROLES,
+} from './customer-vehicle.roles';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehiclesService } from './vehicles.service';

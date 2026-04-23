@@ -27,4 +27,3 @@ export class CreateTransferRequestDto {
   @MaxLength(1000)
   notes?: string;
 }
-

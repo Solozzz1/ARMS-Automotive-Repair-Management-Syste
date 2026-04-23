@@ -14,7 +14,10 @@ import {
 import { Roles } from '../auth-access/roles.decorator';
 import type { RequestWithAuth } from '../auth-access/request-with-auth';
 import { CustomersService } from './customers.service';
-import { CUSTOMER_VEHICLE_READ_ROLES, CUSTOMER_VEHICLE_WRITE_ROLES } from './customer-vehicle.roles';
+import {
+  CUSTOMER_VEHICLE_READ_ROLES,
+  CUSTOMER_VEHICLE_WRITE_ROLES,
+} from './customer-vehicle.roles';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 

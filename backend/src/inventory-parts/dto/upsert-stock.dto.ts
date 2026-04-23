@@ -22,4 +22,3 @@ export class UpsertStockDto {
   @Min(0)
   reorderLevel!: number;
 }
-

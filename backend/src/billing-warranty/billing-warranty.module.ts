@@ -10,7 +10,11 @@ import { WarrantyPackageEntity } from './entities/warranty-package.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([InvoiceEntity, InvoiceLineItemEntity, WarrantyPackageEntity]),
+    TypeOrmModule.forFeature([
+      InvoiceEntity,
+      InvoiceLineItemEntity,
+      WarrantyPackageEntity,
+    ]),
     JobCardsModule,
     AuditGovernanceModule,
   ],

@@ -5,7 +5,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { assertPrivilegedMfaIfEnforced } from './mfa-policy';
-import { ArmsJwtAccessClaims, ArmsRole, AuthContext, isArmsRole } from './auth-types';
+import {
+  ArmsJwtAccessClaims,
+  ArmsRole,
+  AuthContext,
+  isArmsRole,
+} from './auth-types';
 import { LoginDto } from './dto/login.dto';
 import { ArmsUserEntity } from './entities/arms-user.entity';
 import { jwtExpiryToSeconds } from './jwt-expiry';
@@ -20,7 +25,9 @@ export class AuthAccessService {
   ) {}
 
   async login(dto: LoginDto) {
-    const user = await this.armsUsers.findOne({ where: { loginId: dto.loginId } });
+    const user = await this.armsUsers.findOne({
+      where: { loginId: dto.loginId },
+    });
     if (!user?.active) {
       throw new UnauthorizedException('Invalid credentials.');
     }
@@ -60,8 +67,14 @@ export class AuthAccessService {
         throw new UnauthorizedException('Invalid bearer token.');
       }
       try {
-        const payload = await this.jwtService.verifyAsync<ArmsJwtAccessClaims>(token);
-        if (!payload.sub || !payload.role || payload.bid == null || String(payload.bid).trim() === '') {
+        const payload =
+          await this.jwtService.verifyAsync<ArmsJwtAccessClaims>(token);
+        if (
+          !payload.sub ||
+          !payload.role ||
+          payload.bid == null ||
+          String(payload.bid).trim() === ''
+        ) {
           throw new UnauthorizedException('Invalid token payload.');
         }
         if (!isArmsRole(payload.role)) {
@@ -102,7 +115,9 @@ export class AuthAccessService {
   }
 
   private jwtExpiresSeconds(): number {
-    return jwtExpiryToSeconds(this.configService.get<string>('ARMS_JWT_EXPIRES_IN', '8h'));
+    return jwtExpiryToSeconds(
+      this.configService.get<string>('ARMS_JWT_EXPIRES_IN', '8h'),
+    );
   }
 
   private readHeader(
