@@ -106,7 +106,10 @@ export class VehiclesService {
       await this.customersService.assertCustomerExists(dto.customerId);
     }
     if (dto.branchId != null) {
-      if (dto.branchId !== existing.branchId && !canReassignMasterBranch(auth.role)) {
+      if (
+        dto.branchId !== existing.branchId &&
+        !canReassignMasterBranch(auth.role)
+      ) {
         throw new ForbiddenException(
           'Changing a vehicle branch requires an administrator.',
         );

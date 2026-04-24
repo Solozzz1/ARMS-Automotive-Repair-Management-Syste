@@ -90,10 +90,7 @@ export class JobCardsController {
 
   @Get(':id')
   @Roles(...JOB_CARD_READ_ROLES)
-  findOne(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestWithAuth,
-  ) {
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: RequestWithAuth) {
     return this.jobCardsService.findOne(id, req.authContext!);
   }
 }

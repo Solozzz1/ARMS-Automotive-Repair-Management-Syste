@@ -92,9 +92,7 @@ describe('branch-scope.policy', () => {
     });
 
     it('org-wide: passes through requested', () => {
-      expect(
-        resolveQueryBranchId(ctx('executive', '1'), 7, 'master'),
-      ).toBe(7);
+      expect(resolveQueryBranchId(ctx('executive', '1'), 7, 'master')).toBe(7);
       expect(
         resolveQueryBranchId(ctx('executive', '1'), undefined, 'master'),
       ).toBeUndefined();
@@ -129,27 +127,19 @@ describe('branch-scope.policy', () => {
 
   describe('customerHasTouchpointAtBranch', () => {
     it('true when customer at branch', () => {
-      expect(
-        customerHasTouchpointAtBranch(2, [], [], 2),
-      ).toBe(true);
+      expect(customerHasTouchpointAtBranch(2, [], [], 2)).toBe(true);
     });
 
     it('true when vehicle at branch', () => {
-      expect(
-        customerHasTouchpointAtBranch(1, [2, 3], [], 2),
-      ).toBe(true);
+      expect(customerHasTouchpointAtBranch(1, [2, 3], [], 2)).toBe(true);
     });
 
     it('true when job at branch', () => {
-      expect(
-        customerHasTouchpointAtBranch(1, [], [2], 2),
-      ).toBe(true);
+      expect(customerHasTouchpointAtBranch(1, [], [2], 2)).toBe(true);
     });
 
     it('false otherwise', () => {
-      expect(
-        customerHasTouchpointAtBranch(1, [3], [4], 2),
-      ).toBe(false);
+      expect(customerHasTouchpointAtBranch(1, [3], [4], 2)).toBe(false);
     });
   });
 

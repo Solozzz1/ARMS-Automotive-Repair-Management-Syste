@@ -40,10 +40,7 @@ export class VehiclesController {
 
   @Get(':id')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  findOne(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestWithAuth,
-  ) {
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: RequestWithAuth) {
     return this.vehiclesService.findOne(id, req.authContext!);
   }
 
