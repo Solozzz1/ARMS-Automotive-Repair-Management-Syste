@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { effectiveUiRole } from './rbac'
+import { armsFetch } from '../logging/armsFetch'
 import type {
   AnalyticsKpiPayload,
   ApiHealth,
@@ -38,6 +40,19 @@ function decodeJwtSession(token: string): { userId: string; role: string; branch
   }
 }
 
+function resolvePreferredBranchId(
+  sessionBranchId: string | undefined,
+  accessToken: string,
+): string {
+  const s = sessionBranchId?.trim()
+  if (s) return s
+  const key = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
+  if (key && !accessToken.trim()) {
+    return (import.meta.env.VITE_ARMS_BRANCH_ID ?? '1').trim()
+  }
+  return '1'
+}
+
 export function useArmsApp() {
   const [apiHealth, setApiHealth] = useState<ApiHealth | 'loading' | 'error'>('loading')
   const [roadmap, setRoadmap] = useState<ModuleStatus[]>([])
@@ -59,7 +74,11 @@ export function useArmsApp() {
     setAccessToken(token)
     if (token) sessionStorage.setItem(ARMS_TOKEN_KEY, token)
     else sessionStorage.removeItem(ARMS_TOKEN_KEY)
-    setSessionUser(token ? decodeJwtSession(token) : null)
+    const nextSession = token ? decodeJwtSession(token) : null
+    setSessionUser(nextSession)
+    const b = resolvePreferredBranchId(nextSession?.branchId, token)
+    setCustBranchId(b)
+    setVehBranchId(b)
   }, [])
 
   const authHeaders = useMemo(() => {
@@ -86,7 +105,7 @@ export function useArmsApp() {
       setAuthErr(null)
       setAuthBusy(true)
       try {
-        const res = await fetch(`${base}/api/v1/auth/login`, {
+        const res = await armsFetch(`${base}/api/v1/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ loginId, password }),
@@ -134,13 +153,17 @@ export function useArmsApp() {
   const [searchQ, setSearchQ] = useState('')
   const [searchHits, setSearchHits] = useState<CustomerRow[]>([])
 
-  const [custBranchId, setCustBranchId] = useState('1')
+  const [custBranchId, setCustBranchId] = useState(() =>
+    resolvePreferredBranchId(sessionUser?.branchId, accessToken),
+  )
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
 
   const [lastCustomerId, setLastCustomerId] = useState('')
-  const [vehBranchId, setVehBranchId] = useState('1')
+  const [vehBranchId, setVehBranchId] = useState(() =>
+    resolvePreferredBranchId(sessionUser?.branchId, accessToken),
+  )
   const [plate, setPlate] = useState('')
   const [vin, setVin] = useState('')
   const [make, setMake] = useState('')
@@ -188,16 +211,21 @@ export function useArmsApp() {
   const hasApiKey = Boolean((import.meta.env.VITE_ARMS_API_KEY ?? '').trim())
   const canUseAuthenticatedApi = Boolean(accessToken.trim() || hasApiKey)
 
+  const uiRole = useMemo(
+    () => effectiveUiRole(sessionUser?.role, accessToken),
+    [sessionUser?.role, accessToken],
+  )
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
         const [healthData, roadmapData] = await Promise.all([
-          fetch(`${base}/api/v1/health`).then((res) => {
+          armsFetch(`${base}/api/v1/health`).then((res) => {
             if (!res.ok) throw new Error(String(res.status))
             return res.json() as Promise<ApiHealth>
           }),
-          fetch(`${base}/api/v1/roadmap/modules`).then((res) => {
+          armsFetch(`${base}/api/v1/roadmap/modules`).then((res) => {
             if (!res.ok) throw new Error(String(res.status))
             return res.json() as Promise<ModuleStatus[]>
           }),
@@ -207,7 +235,7 @@ export function useArmsApp() {
         setRoadmap(roadmapData)
 
         if (canUseAuthenticatedApi) {
-          const br = await fetch(`${base}/api/v1/branches`, { headers: authHeaders })
+          const br = await armsFetch(`${base}/api/v1/branches`, { headers: authHeaders })
           if (cancelled) return
           if (!br.ok) {
             setIntakeErr('Could not load branches. Sign in or set VITE_ARMS_API_KEY to match the backend.')
@@ -229,7 +257,7 @@ export function useArmsApp() {
     setIntakeErr(null)
     setIntakeMsg(null)
     try {
-      const res = await fetch(`${base}/api/v1/customers`, {
+      const res = await armsFetch(`${base}/api/v1/customers`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
@@ -260,7 +288,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/vehicles`, {
+      const res = await armsFetch(`${base}/api/v1/vehicles`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
@@ -289,7 +317,7 @@ export function useArmsApp() {
     setIntakeMsg(null)
     try {
       const q = new URLSearchParams({ q: searchQ })
-      const res = await fetch(`${base}/api/v1/customers/search?${q}`, {
+      const res = await armsFetch(`${base}/api/v1/customers/search?${q}`, {
         headers: authHeaders,
       })
       if (!res.ok) throw new Error(String(res.status))
@@ -310,7 +338,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const vehicleRes = await fetch(`${base}/api/v1/vehicles/search?${new URLSearchParams({ q: plate })}`, {
+      const vehicleRes = await armsFetch(`${base}/api/v1/vehicles/search?${new URLSearchParams({ q: plate })}`, {
         headers: authHeaders,
       })
       if (!vehicleRes.ok) throw new Error(`Vehicle lookup ${vehicleRes.status}`)
@@ -318,7 +346,7 @@ export function useArmsApp() {
       const matched = vehicles.find((v) => v.customerId === cid)
       if (!matched) throw new Error('No vehicle found for current customer/plate.')
 
-      const res = await fetch(`${base}/api/v1/job-cards`, {
+      const res = await armsFetch(`${base}/api/v1/job-cards`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
@@ -343,7 +371,7 @@ export function useArmsApp() {
     setJobCardMsg(null)
     try {
       const id = Number(jobCardId)
-      const res = await fetch(`${base}/api/v1/job-cards/${id}/assign`, {
+      const res = await armsFetch(`${base}/api/v1/job-cards/${id}/assign`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ technicianId, bayNumber }),
@@ -361,7 +389,7 @@ export function useArmsApp() {
     setJobCardMsg(null)
     try {
       const id = Number(jobCardId)
-      const res = await fetch(`${base}/api/v1/job-cards/${id}/transition`, {
+      const res = await armsFetch(`${base}/api/v1/job-cards/${id}/transition`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ toStatus: 'in_progress', comment: 'Work started from frontend panel' }),
@@ -377,7 +405,7 @@ export function useArmsApp() {
   const searchJobCards = async () => {
     setJobCardErr(null)
     try {
-      const res = await fetch(`${base}/api/v1/job-cards/search?${new URLSearchParams({ q: jobSearchQ })}`, {
+      const res = await armsFetch(`${base}/api/v1/job-cards/search?${new URLSearchParams({ q: jobSearchQ })}`, {
         headers: authHeaders,
       })
       if (!res.ok) throw new Error(String(res.status))
@@ -390,7 +418,7 @@ export function useArmsApp() {
   const loadWorkshopDashboard = async () => {
     setJobCardErr(null)
     try {
-      const res = await fetch(
+      const res = await armsFetch(
         `${base}/api/v1/workshop-ops/dashboard?${new URLSearchParams({ branchId: vehBranchId })}`,
         { headers: authHeaders },
       )
@@ -405,7 +433,7 @@ export function useArmsApp() {
     setInventoryErr(null)
     setInventoryMsg(null)
     try {
-      const res = await fetch(`${base}/api/v1/inventory-parts/parts`, {
+      const res = await armsFetch(`${base}/api/v1/inventory-parts/parts`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ partNumber, name: partName }),
@@ -428,7 +456,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/inventory-parts/stock`, {
+      const res = await armsFetch(`${base}/api/v1/inventory-parts/stock`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
@@ -450,10 +478,10 @@ export function useArmsApp() {
     setInventoryErr(null)
     try {
       const [partsRes, stockRes, alertRes, transfersRes] = await Promise.all([
-        fetch(`${base}/api/v1/inventory-parts/parts`, { headers: authHeaders }),
-        fetch(`${base}/api/v1/inventory-parts/stock`, { headers: authHeaders }),
-        fetch(`${base}/api/v1/inventory-parts/low-stock-alerts`, { headers: authHeaders }),
-        fetch(`${base}/api/v1/inventory-parts/transfers`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/inventory-parts/parts`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/inventory-parts/stock`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/inventory-parts/low-stock-alerts`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/inventory-parts/transfers`, { headers: authHeaders }),
       ])
       if (!partsRes.ok || !stockRes.ok || !alertRes.ok || !transfersRes.ok) {
         throw new Error('Inventory load failed')
@@ -476,7 +504,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/inventory-parts/transfers`, {
+      const res = await armsFetch(`${base}/api/v1/inventory-parts/transfers`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
@@ -504,7 +532,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/inventory-parts/transfers/${id}/transition`, {
+      const res = await armsFetch(`${base}/api/v1/inventory-parts/transfers/${id}/transition`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ toStatus }),
@@ -526,7 +554,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/billing-warranty/invoices/from-job-card/${jc}`, {
+      const res = await armsFetch(`${base}/api/v1/billing-warranty/invoices/from-job-card/${jc}`, {
         method: 'POST',
         headers: authHeaders,
       })
@@ -548,7 +576,7 @@ export function useArmsApp() {
       return
     }
     try {
-      const res = await fetch(`${base}/api/v1/billing-warranty/warranty-packs/from-invoice/${inv}`, {
+      const res = await armsFetch(`${base}/api/v1/billing-warranty/warranty-packs/from-invoice/${inv}`, {
         method: 'POST',
         headers: authHeaders,
       })
@@ -565,8 +593,8 @@ export function useArmsApp() {
     setAnalyticsMsg(null)
     try {
       const [kpiRes, branchRes] = await Promise.all([
-        fetch(`${base}/api/v1/analytics-reporting/kpis`, { headers: authHeaders }),
-        fetch(`${base}/api/v1/analytics-reporting/branches`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/analytics-reporting/kpis`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/analytics-reporting/branches`, { headers: authHeaders }),
       ])
       if (!kpiRes.ok || !branchRes.ok) throw new Error('Analytics load failed')
       const kpiPayload = (await kpiRes.json()) as AnalyticsKpiPayload
@@ -587,8 +615,8 @@ export function useArmsApp() {
     setComplianceMsg(null)
     try {
       const [gatesRes, postureRes] = await Promise.all([
-        fetch(`${base}/api/v1/compliance/release-gates`, { headers: authHeaders }),
-        fetch(`${base}/api/v1/compliance/security-posture`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/compliance/release-gates`, { headers: authHeaders }),
+        armsFetch(`${base}/api/v1/compliance/security-posture`, { headers: authHeaders }),
       ])
       if (!gatesRes.ok || !postureRes.ok) throw new Error('Compliance load failed')
       setComplianceGates((await gatesRes.json()) as ComplianceGatesPayload)
@@ -606,6 +634,7 @@ export function useArmsApp() {
     roadmap,
     branches,
     hasApiKey: canUseAuthenticatedApi,
+    uiRole,
     accessToken,
     sessionUser,
     loginIdInput,
