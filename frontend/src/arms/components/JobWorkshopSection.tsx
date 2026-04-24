@@ -2,42 +2,48 @@ import type { ArmsAppViewModel } from '../useArmsApp'
 
 type Props = { vm: ArmsAppViewModel }
 
-export function JobWorkshopSection({ vm }: Props) {
+type ExtendedProps = Props & { canWrite: boolean; canTransition: boolean }
+
+export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProps) {
   return (
     <section className="intake">
       <h2>Job cards and workshop ops (Sprint 4)</h2>
       <p className="hint">Flow: create job card, assign technician and bay, then transition to in-progress.</p>
-      <fieldset>
-        <legend>Create job card</legend>
-        <div className="grid">
-          <label>
-            Customer id
-            <input value={vm.lastCustomerId} onChange={(e) => vm.setLastCustomerId(e.target.value)} />
-          </label>
-          <label>
-            Vehicle plate (existing)
-            <input value={vm.plate} onChange={(e) => vm.setPlate(e.target.value)} />
-          </label>
-          <label>
-            Priority
-            <select value={vm.jobPriority} onChange={(e) => vm.setJobPriority(e.target.value)}>
-              <option value="low">low</option>
-              <option value="normal">normal</option>
-              <option value="high">high</option>
-              <option value="critical">critical</option>
-            </select>
-          </label>
-          <label>
-            Complaint
-            <input value={vm.complaint} onChange={(e) => vm.setComplaint(e.target.value)} />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="button" onClick={() => void vm.createJobCard()}>
-            Create job card
-          </button>
-        </div>
-      </fieldset>
+      {canWrite ? (
+        <fieldset>
+          <legend>Create job card</legend>
+          <div className="grid">
+            <label>
+              Customer id
+              <input value={vm.lastCustomerId} onChange={(e) => vm.setLastCustomerId(e.target.value)} />
+            </label>
+            <label>
+              Vehicle plate (existing)
+              <input value={vm.plate} onChange={(e) => vm.setPlate(e.target.value)} />
+            </label>
+            <label>
+              Priority
+              <select value={vm.jobPriority} onChange={(e) => vm.setJobPriority(e.target.value)}>
+                <option value="low">low</option>
+                <option value="normal">normal</option>
+                <option value="high">high</option>
+                <option value="critical">critical</option>
+              </select>
+            </label>
+            <label>
+              Complaint
+              <input value={vm.complaint} onChange={(e) => vm.setComplaint(e.target.value)} />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="button" onClick={() => void vm.createJobCard()}>
+              Create job card
+            </button>
+          </div>
+        </fieldset>
+      ) : (
+        <p className="hint">Your role can view workshop queues and cards, but cannot create job cards.</p>
+      )}
 
       <fieldset>
         <legend>Assign and start</legend>
@@ -56,12 +62,18 @@ export function JobWorkshopSection({ vm }: Props) {
           </label>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => void vm.assignJobCard()}>
-            Assign
-          </button>
-          <button type="button" onClick={() => void vm.startJobCard()}>
-            Move to in-progress
-          </button>
+          {canTransition ? (
+            <>
+              <button type="button" onClick={() => void vm.assignJobCard()}>
+                Assign
+              </button>
+              <button type="button" onClick={() => void vm.startJobCard()}>
+                Move to in-progress
+              </button>
+            </>
+          ) : (
+            <p className="hint">Your role is read-only for assignment and status transitions.</p>
+          )}
         </div>
       </fieldset>
 

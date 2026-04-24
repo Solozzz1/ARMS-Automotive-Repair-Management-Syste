@@ -10,6 +10,28 @@
   opacity: 0.85;
 }
 
+.dashboard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.dashboard-nav button {
+  font: inherit;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.dashboard-nav button.active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
 .status {
   margin: 18px 0 24px;
   padding: 12px 14px;

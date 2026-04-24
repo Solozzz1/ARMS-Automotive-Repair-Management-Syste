@@ -2,7 +2,9 @@ import type { ArmsAppViewModel } from '../useArmsApp'
 
 type Props = { vm: ArmsAppViewModel }
 
-export function InventorySection({ vm }: Props) {
+type ExtendedProps = Props & { canWrite: boolean; canApproveTransfer: boolean }
+
+export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedProps) {
   return (
     <section className="intake">
       <h2>Inventory and parts workflow (Sprint 6)</h2>
@@ -44,16 +46,21 @@ export function InventorySection({ vm }: Props) {
           </label>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => void vm.createPart()}>
-            Create part
-          </button>
-          <button type="button" onClick={() => void vm.upsertStock()}>
-            Upsert stock
-          </button>
+          {canWrite && (
+            <>
+              <button type="button" onClick={() => void vm.createPart()}>
+                Create part
+              </button>
+              <button type="button" onClick={() => void vm.upsertStock()}>
+                Upsert stock
+              </button>
+            </>
+          )}
           <button type="button" onClick={() => void vm.loadInventory()}>
             Refresh inventory
           </button>
         </div>
+        {!canWrite && <p className="hint">Your role is read-only for part catalog and stock updates.</p>}
       </fieldset>
 
       <fieldset>
@@ -92,16 +99,25 @@ export function InventorySection({ vm }: Props) {
           </label>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => void vm.createTransfer()}>
-            Request transfer
-          </button>
-          <button type="button" onClick={() => void vm.transitionTransfer('approved')}>
-            Approve
-          </button>
-          <button type="button" onClick={() => void vm.transitionTransfer('completed')}>
-            Complete
-          </button>
+          {canWrite && (
+            <button type="button" onClick={() => void vm.createTransfer()}>
+              Request transfer
+            </button>
+          )}
+          {canApproveTransfer && (
+            <>
+              <button type="button" onClick={() => void vm.transitionTransfer('approved')}>
+                Approve
+              </button>
+              <button type="button" onClick={() => void vm.transitionTransfer('completed')}>
+                Complete
+              </button>
+            </>
+          )}
         </div>
+        {!canWrite && !canApproveTransfer && (
+          <p className="hint">Your role can monitor transfer status, but cannot create or approve transfers.</p>
+        )}
         {vm.lowStockAlerts.length > 0 && (
           <div className="hint">Low-stock alerts: {vm.lowStockAlerts.length}</div>
         )}
