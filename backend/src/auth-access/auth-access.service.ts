@@ -5,12 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { assertPrivilegedMfaIfEnforced } from './mfa-policy';
-import {
-  ArmsJwtAccessClaims,
-  ArmsRole,
-  AuthContext,
-  isArmsRole,
-} from './auth-types';
+import { ArmsJwtAccessClaims, AuthContext, isArmsRole } from './auth-types';
 import { LoginDto } from './dto/login.dto';
 import { ArmsUserEntity } from './entities/arms-user.entity';
 import { jwtExpiryToSeconds } from './jwt-expiry';

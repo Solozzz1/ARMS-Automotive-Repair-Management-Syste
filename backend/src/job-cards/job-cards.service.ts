@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
 import {
   assertJobCardBranchAllowed,
@@ -64,10 +64,7 @@ export class JobCardsService {
         'Vehicle does not belong to the selected customer.',
       );
     }
-    if (
-      customer.branchId !== branchId ||
-      vehicle.branchId !== branchId
-    ) {
+    if (customer.branchId !== branchId || vehicle.branchId !== branchId) {
       throw new BadRequestException(
         'Customer and vehicle must match the selected branch.',
       );

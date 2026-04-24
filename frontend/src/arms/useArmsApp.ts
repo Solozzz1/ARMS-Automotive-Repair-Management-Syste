@@ -76,9 +76,6 @@ export function useArmsApp() {
     else sessionStorage.removeItem(ARMS_TOKEN_KEY)
     const nextSession = token ? decodeJwtSession(token) : null
     setSessionUser(nextSession)
-    const b = resolvePreferredBranchId(nextSession?.branchId, token)
-    setCustBranchId(b)
-    setVehBranchId(b)
   }, [])
 
   const authHeaders = useMemo(() => {
@@ -164,6 +161,17 @@ export function useArmsApp() {
   const [vehBranchId, setVehBranchId] = useState(() =>
     resolvePreferredBranchId(sessionUser?.branchId, accessToken),
   )
+  useEffect(() => {
+    const nextBranch = resolvePreferredBranchId(sessionUser?.branchId, accessToken)
+    const timerId = window.setTimeout(() => {
+      setCustBranchId(nextBranch)
+      setVehBranchId(nextBranch)
+    }, 0)
+    return () => {
+      window.clearTimeout(timerId)
+    }
+  }, [sessionUser?.branchId, accessToken])
+
   const [plate, setPlate] = useState('')
   const [vin, setVin] = useState('')
   const [make, setMake] = useState('')

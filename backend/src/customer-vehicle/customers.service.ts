@@ -68,7 +68,7 @@ export class CustomersService {
     if (!existing) {
       throw new NotFoundException(`Customer ${id} not found`);
     }
-    this.assertCustomerMasterDataVisibleForEntity(existing, auth);
+    await this.assertCustomerMasterDataVisibleForEntity(existing, auth);
 
     if (dto.branchId != null && dto.branchId !== existing.branchId) {
       if (!canReassignMasterBranch(auth.role)) {
