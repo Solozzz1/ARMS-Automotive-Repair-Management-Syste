@@ -8,6 +8,12 @@ import { InvoiceEntity } from '../billing-warranty/entities/invoice.entity';
 import { WarrantyPackageEntity } from '../billing-warranty/entities/warranty-package.entity';
 import { BranchPartStockEntity } from '../inventory-parts/entities/branch-part-stock.entity';
 import { JobCardEntity } from '../job-cards/entities/job-card.entity';
+import {
+  homeBranchId,
+  isOrgWideReader,
+  resolveQueryBranchId,
+} from '../auth-access/branch-scope.policy';
+import type { AuthContext } from '../auth-access/auth-types';
 
 @Injectable()
 export class AnalyticsReportingService {
@@ -27,16 +33,42 @@ export class AnalyticsReportingService {
     private readonly configService: ConfigService,
   ) {}
 
-  async getKpis(branchId?: number) {
-    const where = branchId ? { branchId } : {};
-    const jobCards = await this.jobCardRepository.find({ where, take: 1000 });
-    const invoices = await this.invoiceRepository.find({
-      where,
-      relations: ['jobCard'],
-      take: 1000,
-    });
-    const stocks = await this.stockRepository.find({ where, take: 1000 });
-    const warrantyPacks = await this.warrantyRepository.find({ take: 1000 });
+  async getKpis(auth: AuthContext, branchId?: number) {
+    const effectiveBranch = resolveQueryBranchId(auth, branchId, 'analytics');
+    const jobCards =
+      effectiveBranch != null
+        ? await this.jobCardRepository.find({
+            where: { branchId: effectiveBranch },
+            take: 1000,
+          })
+        : await this.jobCardRepository.find({ take: 1000 });
+    const invoices =
+      effectiveBranch != null
+        ? await this.invoiceRepository.find({
+            where: { branchId: effectiveBranch },
+            relations: ['jobCard'],
+            take: 1000,
+          })
+        : await this.invoiceRepository.find({
+            relations: ['jobCard'],
+            take: 1000,
+          });
+    const stocks =
+      effectiveBranch != null
+        ? await this.stockRepository.find({
+            where: { branchId: effectiveBranch },
+            take: 1000,
+          })
+        : await this.stockRepository.find({ take: 1000 });
+    const warrantyPacks =
+      effectiveBranch != null
+        ? await this.warrantyRepository
+            .createQueryBuilder('w')
+            .innerJoin('w.invoice', 'inv')
+            .where('inv.branchId = :bid', { bid: effectiveBranch })
+            .take(1000)
+            .getMany()
+        : await this.warrantyRepository.find({ take: 1000 });
 
     const completedJobs = jobCards.filter(
       (j) => j.status === 'completed' && j.completedAt,
@@ -127,7 +159,7 @@ export class AnalyticsReportingService {
     }
 
     return {
-      branchId: branchId ?? null,
+      branchId: effectiveBranch ?? null,
       kpis: {
         meanRepairCycleTimeMinutes,
         bayUtilizationPercentage,
@@ -147,13 +179,31 @@ export class AnalyticsReportingService {
     };
   }
 
-  async getBranchSummary() {
+  async getBranchSummary(auth: AuthContext) {
+    if (!isOrgWideReader(auth.role, 'analytics')) {
+      const home = homeBranchId(auth);
+      const branch = await this.branchRepository.findOne({
+        where: { id: home },
+      });
+      if (!branch) {
+        return [];
+      }
+      const data = await this.getKpis(auth, home);
+      return [
+        {
+          branchCode: branch.code,
+          branchName: branch.name,
+          ...data,
+        },
+      ];
+    }
+
     const branches = await this.branchRepository.find({
       order: { code: 'ASC' },
     });
     const summaries = [];
     for (const branch of branches) {
-      const data = await this.getKpis(branch.id);
+      const data = await this.getKpis(auth, branch.id);
       summaries.push({
         branchCode: branch.code,
         branchName: branch.name,

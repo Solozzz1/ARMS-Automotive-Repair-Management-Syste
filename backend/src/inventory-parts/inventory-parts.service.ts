@@ -8,6 +8,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import {
+  assertTransferBranchesInvolved,
+  homeBranchId,
+  isOrgWideReader,
+  resolveQueryBranchId,
+} from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
 import { BranchesService } from '../customer-vehicle/branches.service';
 import { CreatePartDto } from './dto/create-part.dto';
@@ -86,14 +92,17 @@ export class InventoryPartsService {
     dto: UpsertStockDto,
     auth: AuthContext,
   ): Promise<BranchPartStockEntity> {
-    await this.branchesService.ensureBranchExists(dto.branchId);
+    const branchId = isOrgWideReader(auth.role, 'master')
+      ? dto.branchId
+      : homeBranchId(auth);
+    await this.branchesService.ensureBranchExists(branchId);
     await this.assertPartExists(dto.partId);
     let stock = await this.stockRepository.findOne({
-      where: { branchId: dto.branchId, partId: dto.partId },
+      where: { branchId, partId: dto.partId },
     });
     if (!stock) {
       stock = this.stockRepository.create({
-        branchId: dto.branchId,
+        branchId,
         partId: dto.partId,
         quantityOnHand: dto.quantityOnHand,
         reorderLevel: dto.reorderLevel,
@@ -118,8 +127,9 @@ export class InventoryPartsService {
     return this.findStockRow(saved.id);
   }
 
-  async getStock(branchId?: number) {
-    const where = branchId ? { branchId } : {};
+  async getStock(auth: AuthContext, branchId?: number) {
+    const effectiveBranch = resolveQueryBranchId(auth, branchId, 'master');
+    const where = effectiveBranch != null ? { branchId: effectiveBranch } : {};
     return this.stockRepository.find({
       where,
       relations: ['branch', 'part'],
@@ -128,12 +138,12 @@ export class InventoryPartsService {
     });
   }
 
-  async getLowStockAlerts(branchId?: number) {
+  async getLowStockAlerts(auth: AuthContext, branchId?: number) {
     const fallbackThreshold = parseInt(
       this.configService.get<string>('LOW_STOCK_DEFAULT_THRESHOLD') ?? '5',
       10,
     );
-    const rows = await this.getStock(branchId);
+    const rows = await this.getStock(auth, branchId);
     return rows
       .filter(
         (row) =>
@@ -160,6 +170,11 @@ export class InventoryPartsService {
         'Source and destination branch cannot be the same.',
       );
     }
+    assertTransferBranchesInvolved(
+      auth,
+      dto.sourceBranchId,
+      dto.destinationBranchId,
+    );
     await this.assertPartExists(dto.partId);
     await this.branchesService.ensureBranchExists(dto.sourceBranchId);
     await this.branchesService.ensureBranchExists(dto.destinationBranchId);
@@ -207,6 +222,11 @@ export class InventoryPartsService {
     auth: AuthContext,
   ): Promise<PartTransferRequestEntity> {
     const transfer = await this.findTransferById(id);
+    assertTransferBranchesInvolved(
+      auth,
+      transfer.sourceBranchId,
+      transfer.destinationBranchId,
+    );
     const fromStatus = transfer.status;
     const allowed = ALLOWED_TRANSFER_TRANSITIONS[fromStatus];
     if (!allowed.includes(dto.toStatus)) {
@@ -257,15 +277,27 @@ export class InventoryPartsService {
   }
 
   async listTransferRequests(
+    auth: AuthContext,
     status?: PartTransferStatus,
   ): Promise<PartTransferRequestEntity[]> {
-    const where = status ? { status } : {};
-    return this.transferRepository.find({
-      where,
-      relations: ['part', 'sourceBranch', 'destinationBranch'],
-      order: { id: 'DESC' },
-      take: 200,
-    });
+    const qb = this.transferRepository
+      .createQueryBuilder('t')
+      .leftJoinAndSelect('t.part', 'part')
+      .leftJoinAndSelect('t.sourceBranch', 'sourceBranch')
+      .leftJoinAndSelect('t.destinationBranch', 'destinationBranch')
+      .orderBy('t.id', 'DESC')
+      .take(200);
+    if (status) {
+      qb.andWhere('t.status = :status', { status });
+    }
+    if (!isOrgWideReader(auth.role, 'master')) {
+      const home = homeBranchId(auth);
+      qb.andWhere(
+        '(t.sourceBranchId = :home OR t.destinationBranchId = :home)',
+        { home },
+      );
+    }
+    return qb.getMany();
   }
 
   private async assertPartExists(partId: number): Promise<PartEntity> {

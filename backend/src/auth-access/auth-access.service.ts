@@ -14,6 +14,7 @@ import {
 import { LoginDto } from './dto/login.dto';
 import { ArmsUserEntity } from './entities/arms-user.entity';
 import { jwtExpiryToSeconds } from './jwt-expiry';
+import { parseBooleanFlag } from '../logging/logging.config';
 
 @Injectable()
 export class AuthAccessService {
@@ -99,15 +100,33 @@ export class AuthAccessService {
       throw new UnauthorizedException('Invalid or missing ARMS API key.');
     }
 
+    const nodeEnv = this.configService
+      .get<string>('NODE_ENV', 'development')
+      .toLowerCase();
+    const allowHeaderAuth = parseBooleanFlag(
+      this.configService.get<string>('ARMS_ALLOW_HEADER_AUTH'),
+      nodeEnv !== 'production',
+    );
+    if (!allowHeaderAuth) {
+      throw new UnauthorizedException(
+        'Header impersonation auth is disabled. Use Authorization: Bearer with a login token.',
+      );
+    }
+
     const userId = this.readHeader(headers, 'x-arms-user-id');
-    const role = this.readHeader(headers, 'x-arms-role') as ArmsRole;
+    const roleRaw = this.readHeader(headers, 'x-arms-role');
     const branchId = this.readHeader(headers, 'x-arms-branch-id');
 
-    if (!userId || !role || !branchId) {
+    if (!userId || !roleRaw || !branchId) {
       throw new UnauthorizedException(
         'Missing required auth headers: x-arms-user-id, x-arms-role, x-arms-branch-id (or use Authorization: Bearer with a login token).',
       );
     }
+
+    if (!isArmsRole(roleRaw)) {
+      throw new UnauthorizedException('Invalid x-arms-role value.');
+    }
+    const role = roleRaw;
 
     assertPrivilegedMfaIfEnforced(this.configService, headers, role);
 

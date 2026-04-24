@@ -9,6 +9,7 @@ if (existsSync(markerPath)) {
 }
 
 process.env.ARMS_API_KEY ??= 'test-arms-key';
+process.env.ARMS_ALLOW_HEADER_AUTH ??= 'true';
 process.env.ARMS_JWT_SECRET ??= 'e2e-jwt-secret';
 process.env.ARMS_SEED_DEV_USER ??= 'true';
 process.env.ARMS_SEED_DEV_LOGIN_ID ??= 'e2e-user';

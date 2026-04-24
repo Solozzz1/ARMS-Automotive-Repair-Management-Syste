@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import { assertBranchAllowed } from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
 import { JobCardsService } from '../job-cards/job-cards.service';
 import { InvoiceEntity } from './entities/invoice.entity';
@@ -36,7 +37,7 @@ export class BillingWarrantyService {
     jobCardId: number,
     auth: AuthContext,
   ): Promise<InvoiceEntity> {
-    const jobCard = await this.jobCardsService.findOne(jobCardId);
+    const jobCard = await this.jobCardsService.findOne(jobCardId, auth);
     if (jobCard.status !== 'completed') {
       throw new BadRequestException(
         'Invoice can only be generated from a completed job card.',
@@ -120,10 +121,10 @@ export class BillingWarrantyService {
       }),
     });
 
-    return this.findInvoice(invoice.id);
+    return this.findInvoice(invoice.id, auth);
   }
 
-  async findInvoice(id: number): Promise<InvoiceEntity> {
+  async findInvoice(id: number, auth: AuthContext): Promise<InvoiceEntity> {
     const row = await this.invoiceRepository.findOne({
       where: { id },
       relations: ['lineItems', 'customer', 'vehicle', 'branch', 'jobCard'],
@@ -131,22 +132,31 @@ export class BillingWarrantyService {
     if (!row) {
       throw new NotFoundException(`Invoice ${id} not found.`);
     }
+    assertBranchAllowed(auth, row.branchId, 'billing');
     return row;
   }
 
-  async findInvoiceByJobCard(jobCardId: number): Promise<InvoiceEntity | null> {
-    return this.invoiceRepository.findOne({
+  async findInvoiceByJobCard(
+    jobCardId: number,
+    auth: AuthContext,
+  ): Promise<InvoiceEntity | null> {
+    const row = await this.invoiceRepository.findOne({
       where: { jobCardId },
       relations: ['lineItems', 'customer', 'vehicle', 'branch', 'jobCard'],
     });
+    if (!row) {
+      return null;
+    }
+    assertBranchAllowed(auth, row.branchId, 'billing');
+    return row;
   }
 
   async generateWarrantyPackFromInvoice(
     invoiceId: number,
     auth: AuthContext,
   ): Promise<WarrantyPackageEntity> {
-    const invoice = await this.findInvoice(invoiceId);
-    const jobCard = await this.jobCardsService.findOne(invoice.jobCardId);
+    const invoice = await this.findInvoice(invoiceId, auth);
+    const jobCard = await this.jobCardsService.findOne(invoice.jobCardId, auth);
     if (jobCard.status !== 'completed') {
       throw new BadRequestException(
         'Warranty pack requires a completed job card.',
@@ -236,10 +246,13 @@ export class BillingWarrantyService {
       }),
     });
 
-    return this.findWarrantyPackage(pack.id);
+    return this.findWarrantyPackage(pack.id, auth);
   }
 
-  async findWarrantyPackage(id: number): Promise<WarrantyPackageEntity> {
+  async findWarrantyPackage(
+    id: number,
+    auth: AuthContext,
+  ): Promise<WarrantyPackageEntity> {
     const row = await this.warrantyRepository.findOne({
       where: { id },
       relations: ['invoice', 'jobCard'],
@@ -247,15 +260,22 @@ export class BillingWarrantyService {
     if (!row) {
       throw new NotFoundException(`Warranty package ${id} not found.`);
     }
+    assertBranchAllowed(auth, row.invoice.branchId, 'billing');
     return row;
   }
 
   async findWarrantyByInvoice(
     invoiceId: number,
+    auth: AuthContext,
   ): Promise<WarrantyPackageEntity | null> {
-    return this.warrantyRepository.findOne({
+    const row = await this.warrantyRepository.findOne({
       where: { invoiceId },
       relations: ['invoice', 'jobCard'],
     });
+    if (!row) {
+      return null;
+    }
+    assertBranchAllowed(auth, row.invoice.branchId, 'billing');
+    return row;
   }
 }

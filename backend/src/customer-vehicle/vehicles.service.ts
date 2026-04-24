@@ -1,11 +1,19 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import {
+  assertBranchAllowed,
+  canReassignMasterBranch,
+  homeBranchId,
+  isOrgWideReader,
+  resolveQueryBranchId,
+} from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
 import { BranchesService } from './branches.service';
 import { CustomersService } from './customers.service';
@@ -31,20 +39,38 @@ export class VehiclesService {
     dto: CreateVehicleDto,
     auth: AuthContext,
   ): Promise<VehicleEntity> {
-    await this.customersService.assertCustomerExists(dto.customerId);
-    await this.branchesService.ensureBranchExists(dto.branchId);
+    const customer = await this.customersService.assertCustomerExists(
+      dto.customerId,
+    );
+    const branchId = isOrgWideReader(auth.role, 'master')
+      ? dto.branchId
+      : homeBranchId(auth);
+
+    if (!isOrgWideReader(auth.role, 'master')) {
+      if (customer.branchId !== branchId) {
+        throw new ForbiddenException(
+          'Customer is not registered at your branch.',
+        );
+      }
+    } else if (customer.branchId !== branchId) {
+      throw new ForbiddenException(
+        'Vehicle branch must match the customer home branch.',
+      );
+    }
+
+    await this.branchesService.ensureBranchExists(branchId);
     const plate = this.normalizePlate(dto.registrationPlate);
     const duplicate = await this.vehicleRepository.findOne({
-      where: { branchId: dto.branchId, registrationPlate: plate },
+      where: { branchId, registrationPlate: plate },
     });
     if (duplicate) {
       throw new ConflictException(
-        `Registration plate ${plate} is already registered at branch ${dto.branchId}.`,
+        `Registration plate ${plate} is already registered at branch ${branchId}.`,
       );
     }
     const row = this.vehicleRepository.create({
       customerId: dto.customerId,
-      branchId: dto.branchId,
+      branchId,
       registrationPlate: plate,
       vin: dto.vin?.trim().toUpperCase() ?? null,
       make: dto.make.trim(),
@@ -62,7 +88,7 @@ export class VehiclesService {
         branchId: saved.branchId,
       }),
     });
-    return this.findOne(saved.id);
+    return this.findOne(saved.id, auth);
   }
 
   async update(
@@ -74,10 +100,17 @@ export class VehiclesService {
     if (!existing) {
       throw new NotFoundException(`Vehicle ${id} not found`);
     }
+    assertBranchAllowed(auth, existing.branchId, 'master');
+
     if (dto.customerId != null) {
       await this.customersService.assertCustomerExists(dto.customerId);
     }
     if (dto.branchId != null) {
+      if (dto.branchId !== existing.branchId && !canReassignMasterBranch(auth.role)) {
+        throw new ForbiddenException(
+          'Changing a vehicle branch requires an administrator.',
+        );
+      }
       await this.branchesService.ensureBranchExists(dto.branchId);
     }
     const nextBranchId = dto.branchId ?? existing.branchId;
@@ -108,10 +141,10 @@ export class VehiclesService {
       resource: `vehicles/${id}`,
       details: JSON.stringify({ fields: Object.keys(dto) }),
     });
-    return this.findOne(saved.id);
+    return this.findOne(saved.id, auth);
   }
 
-  async findOne(id: number): Promise<VehicleEntity> {
+  async findOne(id: number, auth: AuthContext): Promise<VehicleEntity> {
     const vehicle = await this.vehicleRepository.findOne({
       where: { id },
       relations: ['branch', 'customer', 'customer.branch'],
@@ -119,26 +152,43 @@ export class VehiclesService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${id} not found`);
     }
+    assertBranchAllowed(auth, vehicle.branchId, 'master');
     return vehicle;
   }
 
-  async search(term: string): Promise<VehicleEntity[]> {
+  async search(term: string, auth: AuthContext): Promise<VehicleEntity[]> {
     const q = term.trim();
     if (q.length === 0) {
       return [];
     }
     const like = `%${q.replace(/%/g, '')}%`;
     const plateExact = this.normalizePlate(q);
-    const byPlateOrVin = await this.vehicleRepository.find({
-      where: [{ registrationPlate: Like(like) }, { vin: Like(like) }],
-      relations: ['branch', 'customer'],
-      order: { registrationPlate: 'ASC' },
-      take: 50,
-    });
-    const byExactPlate = await this.vehicleRepository.find({
-      where: { registrationPlate: plateExact },
-      relations: ['branch', 'customer'],
-    });
+    const branchFilter = resolveQueryBranchId(auth, undefined, 'master');
+
+    const mergeSearch = async (
+      finder: () => Promise<VehicleEntity[]>,
+    ): Promise<VehicleEntity[]> => {
+      const rows = await finder();
+      if (branchFilter == null) {
+        return rows;
+      }
+      return rows.filter((v) => v.branchId === branchFilter);
+    };
+
+    const byPlateOrVin = await mergeSearch(() =>
+      this.vehicleRepository.find({
+        where: [{ registrationPlate: Like(like) }, { vin: Like(like) }],
+        relations: ['branch', 'customer'],
+        order: { registrationPlate: 'ASC' },
+        take: 50,
+      }),
+    );
+    const byExactPlate = await mergeSearch(() =>
+      this.vehicleRepository.find({
+        where: { registrationPlate: plateExact },
+        relations: ['branch', 'customer'],
+      }),
+    );
     const merged = new Map<number, VehicleEntity>();
     for (const v of [...byExactPlate, ...byPlateOrVin]) {
       merged.set(v.id, v);

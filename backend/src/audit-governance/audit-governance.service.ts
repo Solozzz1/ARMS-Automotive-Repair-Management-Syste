@@ -36,6 +36,6 @@ export class AuditGovernanceService {
   async recordEvent(event: RecordAuditEventInput): Promise<void> {
     const row = this.auditEventRepository.create(event);
     await this.auditEventRepository.save(row);
-    this.logger.log(`audit_event:${event.eventType}:${event.resource}`);
+    this.logger.debug(`audit_event:${event.eventType}:${event.resource}`);
   }
 }

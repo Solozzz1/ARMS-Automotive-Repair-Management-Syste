@@ -6,10 +6,11 @@ import { createE2eApplication } from './bootstrap-e2e-app';
 describe('InventoryParts (e2e)', () => {
   let app: INestApplication<App>;
 
+  /** Admin is org-wide so this flow can seed stock on multiple branches. */
   const authHeaders = () => ({
     'x-arms-api-key': process.env.ARMS_API_KEY ?? 'test-arms-key',
     'x-arms-user-id': 'parts-user-1',
-    'x-arms-role': 'parts_team',
+    'x-arms-role': 'admin',
     'x-arms-branch-id': '1',
   });
 

@@ -36,20 +36,26 @@ export class JobCardsController {
 
   @Get('search')
   @Roles(...JOB_CARD_READ_ROLES)
-  search(@Query('q') q: string) {
-    return this.jobCardsService.search(q ?? '');
+  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
+    return this.jobCardsService.search(q ?? '', req.authContext!);
   }
 
   @Get('customer/:customerId')
   @Roles(...JOB_CARD_READ_ROLES)
-  findByCustomer(@Param('customerId', ParseIntPipe) customerId: number) {
-    return this.jobCardsService.findByCustomer(customerId);
+  findByCustomer(
+    @Param('customerId', ParseIntPipe) customerId: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.jobCardsService.findByCustomer(customerId, req.authContext!);
   }
 
   @Get('vehicle/:vehicleId')
   @Roles(...JOB_CARD_READ_ROLES)
-  findByVehicle(@Param('vehicleId', ParseIntPipe) vehicleId: number) {
-    return this.jobCardsService.findByVehicle(vehicleId);
+  findByVehicle(
+    @Param('vehicleId', ParseIntPipe) vehicleId: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.jobCardsService.findByVehicle(vehicleId, req.authContext!);
   }
 
   @Post(':id/assign')
@@ -84,7 +90,10 @@ export class JobCardsController {
 
   @Get(':id')
   @Roles(...JOB_CARD_READ_ROLES)
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.jobCardsService.findOne(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.jobCardsService.findOne(id, req.authContext!);
   }
 }

@@ -34,14 +34,17 @@ export class VehiclesController {
 
   @Get('search')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  search(@Query('q') q: string) {
-    return this.vehiclesService.search(q ?? '');
+  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
+    return this.vehiclesService.search(q ?? '', req.authContext!);
   }
 
   @Get(':id')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.vehiclesService.findOne(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.vehiclesService.findOne(id, req.authContext!);
   }
 
   @Patch(':id')

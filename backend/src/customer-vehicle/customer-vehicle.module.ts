@@ -10,10 +10,16 @@ import { CustomerEntity } from './entities/customer.entity';
 import { VehicleEntity } from './entities/vehicle.entity';
 import { VehiclesController } from './vehicles.controller';
 import { VehiclesService } from './vehicles.service';
+import { JobCardEntity } from '../job-cards/entities/job-card.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([BranchEntity, CustomerEntity, VehicleEntity]),
+    TypeOrmModule.forFeature([
+      BranchEntity,
+      CustomerEntity,
+      VehicleEntity,
+      JobCardEntity,
+    ]),
     AuditGovernanceModule,
   ],
   controllers: [BranchesController, CustomersController, VehiclesController],

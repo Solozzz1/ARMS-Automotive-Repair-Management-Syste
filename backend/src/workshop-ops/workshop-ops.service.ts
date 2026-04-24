@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { resolveQueryBranchId } from '../auth-access/branch-scope.policy';
+import type { AuthContext } from '../auth-access/auth-types';
 import { JobCardEntity } from '../job-cards/entities/job-card.entity';
 
 type DashboardQuery = {
   branchId?: number;
+  auth: AuthContext;
 };
 
 @Injectable()
@@ -17,7 +20,12 @@ export class WorkshopOpsService {
   ) {}
 
   async getDashboard(query: DashboardQuery) {
-    const where = query.branchId ? { branchId: query.branchId } : {};
+    const effectiveBranch = resolveQueryBranchId(
+      query.auth,
+      query.branchId,
+      'master',
+    );
+    const where = effectiveBranch != null ? { branchId: effectiveBranch } : {};
     const rows = await this.jobCardRepository.find({
       where,
       relations: ['customer', 'vehicle', 'branch'],
@@ -89,7 +97,7 @@ export class WorkshopOpsService {
         : 0;
 
     return {
-      branchId: query.branchId ?? null,
+      branchId: effectiveBranch ?? null,
       totals: {
         allCards: rows.length,
         activeCards: queue.length,

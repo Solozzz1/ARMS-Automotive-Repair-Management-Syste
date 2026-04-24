@@ -34,20 +34,26 @@ export class CustomersController {
 
   @Get('search')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  search(@Query('q') q: string) {
-    return this.customersService.search(q ?? '');
+  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
+    return this.customersService.search(q ?? '', req.authContext!);
   }
 
   @Get('cross-branch/:id')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  crossBranchProfile(@Param('id', ParseIntPipe) id: number) {
-    return this.customersService.getCrossBranchProfile(id);
+  crossBranchProfile(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.customersService.getCrossBranchProfile(id, req.authContext!);
   }
 
   @Get(':id')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.customersService.findOneWithVehicles(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.customersService.findOneWithVehicles(id, req.authContext!);
   }
 
   @Patch(':id')

@@ -8,12 +8,15 @@ config({
 });
 
 const location = process.env.SQLITE_PATH ?? join(process.cwd(), 'arms.sqlite');
+const enableQueryLogging = ['1', 'true', 'yes', 'on'].includes(
+  (process.env.DB_LOGGING_ENABLED ?? '').trim().toLowerCase(),
+);
 
 export default new DataSource({
   type: 'sqljs',
   location,
   autoSave: true,
   synchronize: false,
-  logging: false,
+  logging: enableQueryLogging,
   migrations: [join(__dirname, 'database', 'migrations', '*.{ts,js}')],
 });

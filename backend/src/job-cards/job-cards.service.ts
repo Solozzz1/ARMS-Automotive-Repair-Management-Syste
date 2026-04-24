@@ -6,6 +6,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import {
+  assertJobCardBranchAllowed,
+  homeBranchId,
+  isOrgWideReader,
+  resolveQueryBranchId,
+} from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
 import { BranchesService } from '../customer-vehicle/branches.service';
 import { CustomersService } from '../customer-vehicle/customers.service';
@@ -48,16 +54,19 @@ export class JobCardsService {
     const customer = await this.customersService.assertCustomerExists(
       dto.customerId,
     );
-    const vehicle = await this.vehiclesService.findOne(dto.vehicleId);
-    await this.branchesService.ensureBranchExists(dto.branchId);
+    const vehicle = await this.vehiclesService.findOne(dto.vehicleId, auth);
+    const branchId = isOrgWideReader(auth.role, 'master')
+      ? dto.branchId
+      : homeBranchId(auth);
+    await this.branchesService.ensureBranchExists(branchId);
     if (vehicle.customerId !== dto.customerId) {
       throw new BadRequestException(
         'Vehicle does not belong to the selected customer.',
       );
     }
     if (
-      customer.branchId !== dto.branchId ||
-      vehicle.branchId !== dto.branchId
+      customer.branchId !== branchId ||
+      vehicle.branchId !== branchId
     ) {
       throw new BadRequestException(
         'Customer and vehicle must match the selected branch.',
@@ -68,7 +77,7 @@ export class JobCardsService {
       cardNumber: null,
       customerId: dto.customerId,
       vehicleId: dto.vehicleId,
-      branchId: dto.branchId,
+      branchId,
       status: 'open',
       priority: dto.priority ?? 'normal',
       complaint: dto.complaint.trim(),
@@ -108,7 +117,7 @@ export class JobCardsService {
       }),
     });
 
-    return this.findOne(jobCard.id);
+    return this.findOne(jobCard.id, auth);
   }
 
   async assign(
@@ -116,7 +125,7 @@ export class JobCardsService {
     dto: AssignJobCardDto,
     auth: AuthContext,
   ): Promise<JobCardEntity> {
-    const jobCard = await this.findByIdOrFail(id);
+    const jobCard = await this.findByIdOrFailForWrite(id, auth);
     if (jobCard.status !== 'open' && jobCard.status !== 'on_hold') {
       throw new BadRequestException(
         `Job card can only be assigned from open/on_hold. Current: ${jobCard.status}`,
@@ -146,7 +155,7 @@ export class JobCardsService {
         bayNumber: jobCard.bayNumber,
       }),
     });
-    return this.findOne(jobCard.id);
+    return this.findOne(jobCard.id, auth);
   }
 
   async transition(
@@ -154,7 +163,7 @@ export class JobCardsService {
     dto: TransitionJobCardDto,
     auth: AuthContext,
   ): Promise<JobCardEntity> {
-    const jobCard = await this.findByIdOrFail(id);
+    const jobCard = await this.findByIdOrFailForWrite(id, auth);
     const fromStatus = jobCard.status;
     const toStatus = dto.toStatus;
     const allowed = ALLOWED_TRANSITIONS[fromStatus];
@@ -195,7 +204,7 @@ export class JobCardsService {
         comment: dto.comment ?? null,
       }),
     });
-    return this.findOne(jobCard.id);
+    return this.findOne(jobCard.id, auth);
   }
 
   async addNote(
@@ -203,7 +212,7 @@ export class JobCardsService {
     dto: AddJobCardNoteDto,
     auth: AuthContext,
   ): Promise<JobCardEntity> {
-    const jobCard = await this.findByIdOrFail(id);
+    const jobCard = await this.findByIdOrFailForWrite(id, auth);
     const next = dto.note.trim();
     jobCard.notes = jobCard.notes ? `${jobCard.notes}\n${next}` : next;
     await this.jobCardRepository.save(jobCard);
@@ -214,10 +223,10 @@ export class JobCardsService {
       resource: `job-cards/${jobCard.id}`,
       details: JSON.stringify({ noteLength: next.length }),
     });
-    return this.findOne(jobCard.id);
+    return this.findOne(jobCard.id, auth);
   }
 
-  async findOne(id: number): Promise<JobCardEntity> {
+  async findOne(id: number, auth: AuthContext): Promise<JobCardEntity> {
     const row = await this.jobCardRepository.findOne({
       where: { id },
       relations: ['customer', 'vehicle', 'branch', 'statusEvents'],
@@ -225,42 +234,68 @@ export class JobCardsService {
     if (!row) {
       throw new NotFoundException(`Job card ${id} not found`);
     }
+    assertJobCardBranchAllowed(auth, row.branchId);
     row.statusEvents = [...(row.statusEvents ?? [])].sort(
       (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
     );
     return row;
   }
 
-  async findByCustomer(customerId: number): Promise<JobCardEntity[]> {
+  async findByCustomer(
+    customerId: number,
+    auth: AuthContext,
+  ): Promise<JobCardEntity[]> {
+    const branchFilter = resolveQueryBranchId(auth, undefined, 'master');
+    const where: Record<string, unknown> = { customerId };
+    if (branchFilter != null) {
+      where.branchId = branchFilter;
+    }
     return this.jobCardRepository.find({
-      where: { customerId },
+      where: where as { customerId: number; branchId?: number },
       relations: ['vehicle', 'branch'],
       order: { id: 'DESC' },
       take: 100,
     });
   }
 
-  async findByVehicle(vehicleId: number): Promise<JobCardEntity[]> {
+  async findByVehicle(
+    vehicleId: number,
+    auth: AuthContext,
+  ): Promise<JobCardEntity[]> {
+    const branchFilter = resolveQueryBranchId(auth, undefined, 'master');
+    const where: Record<string, unknown> = { vehicleId };
+    if (branchFilter != null) {
+      where.branchId = branchFilter;
+    }
     return this.jobCardRepository.find({
-      where: { vehicleId },
+      where: where as { vehicleId: number; branchId?: number },
       relations: ['customer', 'branch'],
       order: { id: 'DESC' },
       take: 100,
     });
   }
 
-  async search(term: string): Promise<JobCardEntity[]> {
+  async search(term: string, auth: AuthContext): Promise<JobCardEntity[]> {
     const q = term.trim();
     if (!q) {
       return [];
     }
     const like = `%${q.replace(/%/g, '')}%`;
-    return this.jobCardRepository.find({
-      where: [{ cardNumber: Like(like) }, { complaint: Like(like) }],
-      relations: ['customer', 'vehicle', 'branch'],
-      order: { id: 'DESC' },
-      take: 100,
-    });
+    const branchFilter = resolveQueryBranchId(auth, undefined, 'master');
+    const qb = this.jobCardRepository
+      .createQueryBuilder('jc')
+      .leftJoinAndSelect('jc.customer', 'customer')
+      .leftJoinAndSelect('jc.vehicle', 'vehicle')
+      .leftJoinAndSelect('jc.branch', 'branch')
+      .where('(jc.cardNumber LIKE :like OR jc.complaint LIKE :like)', {
+        like,
+      })
+      .orderBy('jc.id', 'DESC')
+      .take(100);
+    if (branchFilter != null) {
+      qb.andWhere('jc.branchId = :branchId', { branchId: branchFilter });
+    }
+    return qb.getMany();
   }
 
   private async recordStatusEvent(
@@ -287,6 +322,15 @@ export class JobCardsService {
     if (!row) {
       throw new NotFoundException(`Job card ${id} not found`);
     }
+    return row;
+  }
+
+  private async findByIdOrFailForWrite(
+    id: number,
+    auth: AuthContext,
+  ): Promise<JobCardEntity> {
+    const row = await this.findByIdOrFail(id);
+    assertJobCardBranchAllowed(auth, row.branchId);
     return row;
   }
 }

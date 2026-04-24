@@ -51,17 +51,22 @@ export class InventoryPartsController {
   @Get('stock')
   @Roles(...INVENTORY_READ_ROLES)
   getStock(
+    @Req() req: RequestWithAuth,
     @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
   ) {
-    return this.inventoryPartsService.getStock(branchId);
+    return this.inventoryPartsService.getStock(req.authContext!, branchId);
   }
 
   @Get('low-stock-alerts')
   @Roles(...INVENTORY_READ_ROLES)
   getLowStockAlerts(
+    @Req() req: RequestWithAuth,
     @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
   ) {
-    return this.inventoryPartsService.getLowStockAlerts(branchId);
+    return this.inventoryPartsService.getLowStockAlerts(
+      req.authContext!,
+      branchId,
+    );
   }
 
   @Post('transfers')
@@ -94,7 +99,13 @@ export class InventoryPartsController {
 
   @Get('transfers')
   @Roles(...INVENTORY_READ_ROLES)
-  listTransferRequests(@Query('status') status?: PartTransferStatus) {
-    return this.inventoryPartsService.listTransferRequests(status);
+  listTransferRequests(
+    @Req() req: RequestWithAuth,
+    @Query('status') status?: PartTransferStatus,
+  ) {
+    return this.inventoryPartsService.listTransferRequests(
+      req.authContext!,
+      status,
+    );
   }
 }

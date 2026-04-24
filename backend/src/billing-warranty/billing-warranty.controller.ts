@@ -37,14 +37,23 @@ export class BillingWarrantyController {
 
   @Get('invoices/:id')
   @Roles(...BILLING_READ_ROLES)
-  getInvoice(@Param('id', ParseIntPipe) id: number) {
-    return this.billingWarrantyService.findInvoice(id);
+  getInvoice(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.findInvoice(id, req.authContext!);
   }
 
   @Get('invoices/by-job-card/:jobCardId')
   @Roles(...BILLING_READ_ROLES)
-  getInvoiceByJobCard(@Param('jobCardId', ParseIntPipe) jobCardId: number) {
-    return this.billingWarrantyService.findInvoiceByJobCard(jobCardId);
+  getInvoiceByJobCard(
+    @Param('jobCardId', ParseIntPipe) jobCardId: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.findInvoiceByJobCard(
+      jobCardId,
+      req.authContext!,
+    );
   }
 
   @Post('warranty-packs/from-invoice/:invoiceId')
@@ -62,13 +71,25 @@ export class BillingWarrantyController {
 
   @Get('warranty-packs/by-invoice/:invoiceId')
   @Roles(...BILLING_READ_ROLES)
-  getWarrantyByInvoice(@Param('invoiceId', ParseIntPipe) invoiceId: number) {
-    return this.billingWarrantyService.findWarrantyByInvoice(invoiceId);
+  getWarrantyByInvoice(
+    @Param('invoiceId', ParseIntPipe) invoiceId: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.findWarrantyByInvoice(
+      invoiceId,
+      req.authContext!,
+    );
   }
 
   @Get('warranty-packs/:id')
   @Roles(...BILLING_READ_ROLES)
-  getWarrantyPack(@Param('id', ParseIntPipe) id: number) {
-    return this.billingWarrantyService.findWarrantyPackage(id);
+  getWarrantyPack(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.findWarrantyPackage(
+      id,
+      req.authContext!,
+    );
   }
 }
