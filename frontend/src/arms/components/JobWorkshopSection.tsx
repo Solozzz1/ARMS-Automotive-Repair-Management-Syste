@@ -81,8 +81,38 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
         <legend>Search and dashboard</legend>
         <div className="grid">
           <label>
+            Dashboard branch
+            <select
+              value={vm.workshopBranchId}
+              onChange={(e) => vm.setWorkshopBranchId(e.target.value)}
+              aria-label="Workshop dashboard branch filter"
+            >
+              {vm.branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Job sample limit (50–1000)
+            <input
+              value={vm.workshopSampleLimit}
+              onChange={(e) => vm.setWorkshopSampleLimit(e.target.value)}
+              inputMode="numeric"
+            />
+          </label>
+          <label>
             Job query (card number/complaint)
             <input value={vm.jobSearchQ} onChange={(e) => vm.setJobSearchQ(e.target.value)} />
+          </label>
+          <label className="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={vm.workshopLive}
+              onChange={(e) => vm.setWorkshopLive(e.target.checked)}
+            />{' '}
+            Live refresh (NDJSON stream; server interval from ARMS_NDJSON_STREAM_INTERVAL_MS)
           </label>
         </div>
         <div className="actions">
@@ -103,9 +133,108 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           </ul>
         )}
         {vm.dashboard && (
-          <div className="hint">
-            Active queue: {vm.dashboard.activeQueue.length} | In progress:{' '}
-            {vm.dashboard.statusCounts.in_progress ?? 0} | Assigned: {vm.dashboard.statusCounts.assigned ?? 0}
+          <div className="workshop-dashboard" data-testid="workshop-dashboard-full">
+            <div className="hint">
+              Totals: {vm.dashboard.totals?.activeCards ?? vm.dashboard.activeQueue.length} active /{' '}
+              {vm.dashboard.totals?.allCards ?? '—'} sampled | Branch filter:{' '}
+              {vm.dashboard.branchId ?? 'all (org-wide)'}
+              {vm.dashboard.meta && (
+                <>
+                  {' '}
+                  | API sample: {vm.dashboard.meta.jobRowsLoaded} job row(s) (limit{' '}
+                  {vm.dashboard.meta.jobSampleLimit})
+                </>
+              )}
+            </div>
+            {vm.workshopUpdatedAt && (
+              <p className="workshop-meta">Last refresh: {new Date(vm.workshopUpdatedAt).toLocaleString()}</p>
+            )}
+            <div className="workshop-dashboard-grid">
+              <div data-testid="workshop-active-queue">
+                <h3>Active queue</h3>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Job</th>
+                      <th>Status</th>
+                      <th>Bay</th>
+                      <th>Tech</th>
+                      <th>Age (min)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vm.dashboard.activeQueue.slice(0, 25).map((q) => (
+                      <tr key={q.id}>
+                        <td>
+                          {q.cardNumber ?? `#${q.id}`}
+                          <br />
+                          <span className="hint">
+                            {q.customerName} / {q.vehiclePlate}
+                          </span>
+                        </td>
+                        <td>{q.status}</td>
+                        <td>{q.bayNumber ?? '—'}</td>
+                        <td>{q.technicianId ?? '—'}</td>
+                        <td>{q.ageMinutes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div data-testid="workshop-bay-util">
+                <h3>Bay utilisation</h3>
+                <p className="hint">
+                  {vm.dashboard.bayUtilization?.baysInUse ?? 0} bays in use / capacity{' '}
+                  {vm.dashboard.bayUtilization?.capacity ?? '—'} (
+                  {vm.dashboard.bayUtilization?.percent ?? 0}%)
+                </p>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Bay</th>
+                      <th>Active jobs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(vm.dashboard.bayUtilization?.perBay ?? []).map((b) => (
+                      <tr key={b.bay}>
+                        <td>{b.bay}</td>
+                        <td>{b.load}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div data-testid="workshop-technicians">
+                <h3>Technician load</h3>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Technician</th>
+                      <th>Active cards</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(vm.dashboard.technicianWorkload ?? []).map((tw) => (
+                      <tr key={tw.technicianId}>
+                        <td>{tw.technicianId}</td>
+                        <td>{tw.activeCards}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div data-testid="workshop-status-counts">
+                <h3>Status counts</h3>
+                <ul className="search-results">
+                  {Object.entries(vm.dashboard.statusCounts).map(([k, v]) => (
+                    <li key={k}>
+                      <strong>{k}</strong>: {v}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
         )}
       </fieldset>

@@ -1,25 +1,36 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { ARMS_TOKEN_KEY, getApiBaseUrl } from './constants'
 import { effectiveUiRole } from './rbac'
 import { armsFetch } from '../logging/armsFetch'
+import { consumeNdjsonStream } from './ndjsonStream'
 import type {
   AnalyticsKpiPayload,
   ApiHealth,
   Branch,
   ComplianceGatesPayload,
   CompliancePosturePayload,
+  CrossBranchProfile,
+  CustomerDetailRow,
   CustomerRow,
   JobCardRow,
   LowStockAlert,
   ModuleStatus,
   PartRow,
+  ServiceHistoryResponse,
   StockRow,
   TransferRow,
   WorkshopDashboard,
 } from './types'
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000'
-
-const ARMS_TOKEN_KEY = 'arms_access_token'
 
 function readInitialAccessToken(): string {
   const stored = sessionStorage.getItem(ARMS_TOKEN_KEY) ?? ''
@@ -46,14 +57,15 @@ function resolvePreferredBranchId(
 ): string {
   const s = sessionBranchId?.trim()
   if (s) return s
+  const legacy = import.meta.env.VITE_ARMS_USE_LEGACY_API_KEY_HEADERS === 'true'
   const key = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
-  if (key && !accessToken.trim()) {
+  if (legacy && key && !accessToken.trim()) {
     return (import.meta.env.VITE_ARMS_BRANCH_ID ?? '1').trim()
   }
   return '1'
 }
 
-export function useArmsApp() {
+function useArmsAppState() {
   const [apiHealth, setApiHealth] = useState<ApiHealth | 'loading' | 'error'>('loading')
   const [roadmap, setRoadmap] = useState<ModuleStatus[]>([])
 
@@ -68,7 +80,7 @@ export function useArmsApp() {
   const [authErr, setAuthErr] = useState<string | null>(null)
   const [authBusy, setAuthBusy] = useState(false)
 
-  const base = useMemo(() => apiBaseUrl.replace(/\/$/, ''), [])
+  const base = useMemo(() => getApiBaseUrl(), [])
 
   const persistAccessToken = useCallback((token: string) => {
     setAccessToken(token)
@@ -90,10 +102,15 @@ export function useArmsApp() {
       h['Authorization'] = `Bearer ${accessToken.trim()}`
       return h
     }
-    h['x-arms-api-key'] = import.meta.env.VITE_ARMS_API_KEY ?? ''
-    h['x-arms-user-id'] = import.meta.env.VITE_ARMS_USER_ID ?? 'dev-user'
-    h['x-arms-role'] = import.meta.env.VITE_ARMS_ROLE ?? 'service_manager'
-    h['x-arms-branch-id'] = import.meta.env.VITE_ARMS_BRANCH_ID ?? '1'
+    const legacy = import.meta.env.VITE_ARMS_USE_LEGACY_API_KEY_HEADERS === 'true'
+    const apiKey = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
+    if (legacy && apiKey) {
+      h['x-arms-api-key'] = apiKey
+      h['x-arms-user-id'] = import.meta.env.VITE_ARMS_USER_ID ?? 'dev-user'
+      h['x-arms-role'] = import.meta.env.VITE_ARMS_ROLE ?? 'service_manager'
+      h['x-arms-branch-id'] = import.meta.env.VITE_ARMS_BRANCH_ID ?? '1'
+      return h
+    }
     return h
   }, [accessToken])
 
@@ -126,10 +143,14 @@ export function useArmsApp() {
   const logout = useCallback(() => {
     setAuthErr(null)
     persistAccessToken('')
+    if (typeof window !== 'undefined') {
+      window.location.hash = '#/login'
+    }
   }, [persistAccessToken])
 
   const autoLoginAttempted = useRef(false)
   useEffect(() => {
+    if (import.meta.env.VITE_ARMS_AUTO_LOGIN !== 'true') return
     if (autoLoginAttempted.current) return
     if (accessToken) return
     const id = import.meta.env.VITE_ARMS_LOGIN_ID ?? ''
@@ -149,6 +170,11 @@ export function useArmsApp() {
   const [intakeErr, setIntakeErr] = useState<string | null>(null)
   const [searchQ, setSearchQ] = useState('')
   const [searchHits, setSearchHits] = useState<CustomerRow[]>([])
+  const [profileCustomerId, setProfileCustomerId] = useState('')
+  const [crossBranchProfile, setCrossBranchProfile] = useState<CrossBranchProfile | null>(null)
+  const [serviceHistory, setServiceHistory] = useState<ServiceHistoryResponse | null>(null)
+  const [historyVehicleId, setHistoryVehicleId] = useState('')
+  const [customerDetail, setCustomerDetail] = useState<CustomerDetailRow | null>(null)
 
   const [custBranchId, setCustBranchId] = useState(() =>
     resolvePreferredBranchId(sessionUser?.branchId, accessToken),
@@ -161,11 +187,16 @@ export function useArmsApp() {
   const [vehBranchId, setVehBranchId] = useState(() =>
     resolvePreferredBranchId(sessionUser?.branchId, accessToken),
   )
+  const [workshopBranchId, setWorkshopBranchId] = useState(() =>
+    resolvePreferredBranchId(sessionUser?.branchId, accessToken),
+  )
+  const [workshopSampleLimit, setWorkshopSampleLimit] = useState('200')
   useEffect(() => {
     const nextBranch = resolvePreferredBranchId(sessionUser?.branchId, accessToken)
     const timerId = window.setTimeout(() => {
       setCustBranchId(nextBranch)
       setVehBranchId(nextBranch)
+      setWorkshopBranchId(nextBranch)
     }, 0)
     return () => {
       window.clearTimeout(timerId)
@@ -187,6 +218,8 @@ export function useArmsApp() {
   const [jobSearchQ, setJobSearchQ] = useState('')
   const [jobSearchHits, setJobSearchHits] = useState<JobCardRow[]>([])
   const [dashboard, setDashboard] = useState<WorkshopDashboard | null>(null)
+  const [workshopLive, setWorkshopLive] = useState(false)
+  const [workshopUpdatedAt, setWorkshopUpdatedAt] = useState<string | null>(null)
   const [partNumber, setPartNumber] = useState('')
   const [partName, setPartName] = useState('')
   const [partId, setPartId] = useState('')
@@ -197,12 +230,14 @@ export function useArmsApp() {
   const [parts, setParts] = useState<PartRow[]>([])
   const [stocks, setStocks] = useState<StockRow[]>([])
   const [lowStockAlerts, setLowStockAlerts] = useState<LowStockAlert[]>([])
+  const [inventoryLive, setInventoryLive] = useState(false)
   const [sourceBranchId, setSourceBranchId] = useState('2')
   const [destinationBranchId, setDestinationBranchId] = useState('1')
   const [transferQty, setTransferQty] = useState('1')
   const [transferId, setTransferId] = useState('')
   const [transfers, setTransfers] = useState<TransferRow[]>([])
   const [billingInvoiceId, setBillingInvoiceId] = useState('')
+  const [billingWarrantyPackId, setBillingWarrantyPackId] = useState('')
   const [billingMsg, setBillingMsg] = useState<string | null>(null)
   const [billingErr, setBillingErr] = useState<string | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsKpiPayload | null>(null)
@@ -211,13 +246,22 @@ export function useArmsApp() {
   >([])
   const [analyticsMsg, setAnalyticsMsg] = useState<string | null>(null)
   const [analyticsErr, setAnalyticsErr] = useState<string | null>(null)
+  const [analyticsFrom, setAnalyticsFrom] = useState('')
+  const [analyticsTo, setAnalyticsTo] = useState('')
+  const [analyticsBranchFilter, setAnalyticsBranchFilter] = useState('')
+  const [analyticsLive, setAnalyticsLive] = useState(false)
+  const [analyticsUpdatedAt, setAnalyticsUpdatedAt] = useState<string | null>(null)
   const [complianceGates, setComplianceGates] = useState<ComplianceGatesPayload | null>(null)
   const [compliancePosture, setCompliancePosture] = useState<CompliancePosturePayload | null>(null)
   const [complianceMsg, setComplianceMsg] = useState<string | null>(null)
   const [complianceErr, setComplianceErr] = useState<string | null>(null)
 
-  const hasApiKey = Boolean((import.meta.env.VITE_ARMS_API_KEY ?? '').trim())
-  const canUseAuthenticatedApi = Boolean(accessToken.trim() || hasApiKey)
+  const apiKeyEnv = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
+  const legacyHeaders =
+    import.meta.env.VITE_ARMS_USE_LEGACY_API_KEY_HEADERS === 'true'
+  const canUseAuthenticatedApi = Boolean(
+    accessToken.trim() || (legacyHeaders && Boolean(apiKeyEnv)),
+  )
 
   const uiRole = useMemo(
     () => effectiveUiRole(sessionUser?.role, accessToken),
@@ -246,7 +290,9 @@ export function useArmsApp() {
           const br = await armsFetch(`${base}/api/v1/branches`, { headers: authHeaders })
           if (cancelled) return
           if (!br.ok) {
-            setIntakeErr('Could not load branches. Sign in or set VITE_ARMS_API_KEY to match the backend.')
+            setIntakeErr(
+              'Could not load branches. Check your session or backend API key configuration.',
+            )
             return
           }
           setBranches((await br.json()) as Branch[])
@@ -260,6 +306,83 @@ export function useArmsApp() {
       cancelled = true
     }
   }, [authHeaders, base, canUseAuthenticatedApi])
+
+  const workshopDashboardUrl = useMemo(() => {
+    const qs = new URLSearchParams()
+    const wb = workshopBranchId.trim()
+    if (wb) qs.set('branchId', wb)
+    const lim = Number(workshopSampleLimit)
+    if (Number.isFinite(lim)) {
+      qs.set('limit', String(Math.min(1000, Math.max(50, lim))))
+    }
+    return qs.size > 0
+      ? `${base}/api/v1/workshop-ops/dashboard?${qs}`
+      : `${base}/api/v1/workshop-ops/dashboard`
+  }, [base, workshopBranchId, workshopSampleLimit])
+
+  const workshopDashboardStreamUrl = useMemo(() => {
+    const qs = new URLSearchParams()
+    const wb = workshopBranchId.trim()
+    if (wb) qs.set('branchId', wb)
+    const lim = Number(workshopSampleLimit)
+    if (Number.isFinite(lim)) {
+      qs.set('limit', String(Math.min(1000, Math.max(50, lim))))
+    }
+    const q = qs.size > 0 ? `?${qs}` : ''
+    return `${base}/api/v1/workshop-ops/dashboard/stream${q}`
+  }, [base, workshopBranchId, workshopSampleLimit])
+
+  useEffect(() => {
+    if (!workshopLive || !canUseAuthenticatedApi) return
+    const ac = new AbortController()
+    void (async () => {
+      try {
+        await consumeNdjsonStream(
+          workshopDashboardStreamUrl,
+          authHeaders,
+          ac.signal,
+          (raw) => {
+            const msg = raw as { type?: string; payload?: WorkshopDashboard }
+            if (msg.type === 'dashboard' && msg.payload) {
+              setDashboard(msg.payload)
+              setWorkshopUpdatedAt(new Date().toISOString())
+            }
+          },
+        )
+      } catch {
+        /* ignore: abort or transient network while live */
+      }
+    })()
+    return () => {
+      ac.abort()
+    }
+  }, [workshopLive, canUseAuthenticatedApi, workshopDashboardStreamUrl, authHeaders])
+
+  useEffect(() => {
+    if (!inventoryLive || !canUseAuthenticatedApi) return
+    const tick = () => {
+      void (async () => {
+        try {
+          const [partsRes, stockRes, alertRes, transfersRes] = await Promise.all([
+            armsFetch(`${base}/api/v1/inventory-parts/parts`, { headers: authHeaders }),
+            armsFetch(`${base}/api/v1/inventory-parts/stock`, { headers: authHeaders }),
+            armsFetch(`${base}/api/v1/inventory-parts/low-stock-alerts`, { headers: authHeaders }),
+            armsFetch(`${base}/api/v1/inventory-parts/transfers`, { headers: authHeaders }),
+          ])
+          if (!partsRes.ok || !stockRes.ok || !alertRes.ok || !transfersRes.ok) return
+          setParts((await partsRes.json()) as PartRow[])
+          setStocks((await stockRes.json()) as StockRow[])
+          setLowStockAlerts((await alertRes.json()) as LowStockAlert[])
+          setTransfers((await transfersRes.json()) as TransferRow[])
+        } catch {
+          /* ignore */
+        }
+      })()
+    }
+    tick()
+    const id = window.setInterval(tick, 25000)
+    return () => window.clearInterval(id)
+  }, [inventoryLive, canUseAuthenticatedApi, base, authHeaders])
 
   const createCustomer = async () => {
     setIntakeErr(null)
@@ -334,6 +457,90 @@ export function useArmsApp() {
       setIntakeMsg(`Search: ${rows.length} match(es).`)
     } catch (e) {
       setIntakeErr(e instanceof Error ? e.message : 'Search failed')
+    }
+  }
+
+  const loadCrossBranchProfile = async () => {
+    setIntakeErr(null)
+    setIntakeMsg(null)
+    const id = Number(profileCustomerId)
+    if (!Number.isFinite(id) || id < 1) {
+      setIntakeErr('Enter a valid customer id for profile/history.')
+      return
+    }
+    try {
+      const res = await armsFetch(`${base}/api/v1/customers/cross-branch/${id}`, {
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(await res.text())
+      setCrossBranchProfile((await res.json()) as CrossBranchProfile)
+      setIntakeMsg(`Cross-branch profile loaded for customer ${id}.`)
+    } catch (e) {
+      setIntakeErr(e instanceof Error ? e.message : 'Profile load failed')
+    }
+  }
+
+  const loadCustomerServiceHistory = async () => {
+    setIntakeErr(null)
+    setIntakeMsg(null)
+    const id = Number(profileCustomerId)
+    if (!Number.isFinite(id) || id < 1) {
+      setIntakeErr('Enter a valid customer id for service history.')
+      return
+    }
+    try {
+      const res = await armsFetch(`${base}/api/v1/customers/${id}/service-history`, {
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const body = (await res.json()) as ServiceHistoryResponse
+      setServiceHistory(body)
+      setIntakeMsg(`Service history: ${body.timeline.length} job row(s).`)
+    } catch (e) {
+      setIntakeErr(e instanceof Error ? e.message : 'Service history failed')
+    }
+  }
+
+  const loadVehicleServiceHistory = async () => {
+    setIntakeErr(null)
+    setIntakeMsg(null)
+    const vid = Number(historyVehicleId)
+    if (!Number.isFinite(vid) || vid < 1) {
+      setIntakeErr('Enter a valid vehicle id for vehicle-scoped history.')
+      return
+    }
+    try {
+      const res = await armsFetch(`${base}/api/v1/vehicles/${vid}/service-history`, {
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const body = (await res.json()) as ServiceHistoryResponse
+      setServiceHistory(body)
+      setIntakeMsg(`Vehicle service history: ${body.timeline.length} job row(s).`)
+    } catch (e) {
+      setIntakeErr(e instanceof Error ? e.message : 'Vehicle history failed')
+    }
+  }
+
+  const loadCustomerDetail = async () => {
+    setIntakeErr(null)
+    setIntakeMsg(null)
+    const id = Number(profileCustomerId)
+    if (!Number.isFinite(id) || id < 1) {
+      setIntakeErr('Enter a valid customer id to load the full record.')
+      return
+    }
+    try {
+      const res = await armsFetch(`${base}/api/v1/customers/${id}`, { headers: authHeaders })
+      if (!res.ok) throw new Error(await res.text())
+      const row = (await res.json()) as CustomerDetailRow
+      setCustomerDetail(row)
+      setProfileCustomerId(String(row.id))
+      setLastCustomerId(String(row.id))
+      const n = row.vehicles?.length ?? 0
+      setIntakeMsg(`Customer ${row.id} loaded (${n} vehicle(s)).`)
+    } catch (e) {
+      setIntakeErr(e instanceof Error ? e.message : 'Customer retrieve failed')
     }
   }
 
@@ -426,12 +633,10 @@ export function useArmsApp() {
   const loadWorkshopDashboard = async () => {
     setJobCardErr(null)
     try {
-      const res = await armsFetch(
-        `${base}/api/v1/workshop-ops/dashboard?${new URLSearchParams({ branchId: vehBranchId })}`,
-        { headers: authHeaders },
-      )
+      const res = await armsFetch(workshopDashboardUrl, { headers: authHeaders })
       if (!res.ok) throw new Error(String(res.status))
       setDashboard((await res.json()) as WorkshopDashboard)
+      setWorkshopUpdatedAt(new Date().toISOString())
     } catch (e) {
       setJobCardErr(e instanceof Error ? e.message : 'Dashboard load failed')
     }
@@ -589,32 +794,121 @@ export function useArmsApp() {
         headers: authHeaders,
       })
       if (!res.ok) throw new Error(await res.text())
-      const row = (await res.json()) as { packageReference: string }
+      const row = (await res.json()) as { id: number; packageReference: string }
+      setBillingWarrantyPackId(String(row.id))
       setBillingMsg(`Warranty pack ${row.packageReference} generated`)
     } catch (e) {
       setBillingErr(e instanceof Error ? e.message : 'Warranty pack failed')
     }
   }
 
-  const loadAnalytics = async () => {
-    setAnalyticsErr(null)
-    setAnalyticsMsg(null)
+  const analyticsKpiStreamUrl = useMemo(() => {
+    const kpiQs = new URLSearchParams()
+    const b = analyticsBranchFilter.trim()
+    if (b) kpiQs.set('branchId', b)
+    const f = analyticsFrom.trim()
+    if (f) kpiQs.set('from', f)
+    const t = analyticsTo.trim()
+    if (t) kpiQs.set('to', t)
+    kpiQs.set('limit', '1000')
+    return `${base}/api/v1/analytics-reporting/kpis/stream?${kpiQs}`
+  }, [base, analyticsBranchFilter, analyticsFrom, analyticsTo])
+
+  const loadAnalytics = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!opts?.silent) {
+        setAnalyticsErr(null)
+        setAnalyticsMsg(null)
+      }
+      try {
+        const kpiQs = new URLSearchParams()
+        const b = analyticsBranchFilter.trim()
+        if (b) kpiQs.set('branchId', b)
+        const f = analyticsFrom.trim()
+        if (f) kpiQs.set('from', f)
+        const t = analyticsTo.trim()
+        if (t) kpiQs.set('to', t)
+        kpiQs.set('limit', '1000')
+        const kpiUrl = `${base}/api/v1/analytics-reporting/kpis?${kpiQs}`
+        const [kpiRes, branchRes] = await Promise.all([
+          armsFetch(kpiUrl, { headers: authHeaders }),
+          armsFetch(`${base}/api/v1/analytics-reporting/branches`, { headers: authHeaders }),
+        ])
+        if (!kpiRes.ok || !branchRes.ok) throw new Error('Analytics load failed')
+        const kpiPayload = (await kpiRes.json()) as AnalyticsKpiPayload
+        const branchPayload = (await branchRes.json()) as Array<{
+          branchCode: string
+          kpis: AnalyticsKpiPayload['kpis']
+        }>
+        setAnalytics(kpiPayload)
+        setAnalyticsBranches(branchPayload)
+        setAnalyticsUpdatedAt(new Date().toISOString())
+        if (!opts?.silent) {
+          setAnalyticsMsg('Analytics snapshot loaded')
+        }
+      } catch (e) {
+        if (!opts?.silent) {
+          setAnalyticsErr(e instanceof Error ? e.message : 'Analytics load failed')
+        }
+      }
+    },
+    [base, authHeaders, analyticsBranchFilter, analyticsFrom, analyticsTo],
+  )
+
+  useEffect(() => {
+    if (!analyticsLive || !canUseAuthenticatedApi) return
+    const ac = new AbortController()
+    void (async () => {
+      try {
+        await consumeNdjsonStream(
+          analyticsKpiStreamUrl,
+          authHeaders,
+          ac.signal,
+          (raw) => {
+            const msg = raw as { type?: string; payload?: AnalyticsKpiPayload }
+            if (msg.type === 'analytics' && msg.payload) {
+              setAnalytics(msg.payload)
+              setAnalyticsUpdatedAt(new Date().toISOString())
+            }
+          },
+        )
+      } catch {
+        /* ignore: abort or transient network while live */
+      }
+    })()
+    return () => {
+      ac.abort()
+    }
+  }, [analyticsLive, canUseAuthenticatedApi, analyticsKpiStreamUrl, authHeaders])
+
+  const downloadBillingDocument = async (
+    kind: 'invoice' | 'warranty',
+    id: number,
+    format: 'html' | 'pdf',
+  ) => {
+    setBillingErr(null)
     try {
-      const [kpiRes, branchRes] = await Promise.all([
-        armsFetch(`${base}/api/v1/analytics-reporting/kpis`, { headers: authHeaders }),
-        armsFetch(`${base}/api/v1/analytics-reporting/branches`, { headers: authHeaders }),
-      ])
-      if (!kpiRes.ok || !branchRes.ok) throw new Error('Analytics load failed')
-      const kpiPayload = (await kpiRes.json()) as AnalyticsKpiPayload
-      const branchPayload = (await branchRes.json()) as Array<{
-        branchCode: string
-        kpis: AnalyticsKpiPayload['kpis']
-      }>
-      setAnalytics(kpiPayload)
-      setAnalyticsBranches(branchPayload)
-      setAnalyticsMsg('Analytics snapshot loaded')
+      const path =
+        kind === 'invoice'
+          ? `billing-warranty/invoices/${id}/document`
+          : `billing-warranty/warranty-packs/${id}/document`
+      const res = await armsFetch(
+        `${base}/api/v1/${path}?${new URLSearchParams({ format })}`,
+        { headers: authHeaders },
+      )
+      if (!res.ok) throw new Error(await res.text())
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      const ext = format === 'pdf' ? 'pdf' : 'html'
+      a.download = `${kind}-${id}.${ext}`
+      a.rel = 'noopener'
+      a.click()
+      URL.revokeObjectURL(url)
+      setBillingMsg(`Downloaded ${kind} ${id} (${format}).`)
     } catch (e) {
-      setAnalyticsErr(e instanceof Error ? e.message : 'Analytics load failed')
+      setBillingErr(e instanceof Error ? e.message : 'Download failed')
     }
   }
 
@@ -658,6 +952,17 @@ export function useArmsApp() {
     searchQ,
     setSearchQ,
     searchHits,
+    profileCustomerId,
+    setProfileCustomerId,
+    crossBranchProfile,
+    serviceHistory,
+    historyVehicleId,
+    setHistoryVehicleId,
+    loadCrossBranchProfile,
+    loadCustomerServiceHistory,
+    loadVehicleServiceHistory,
+    customerDetail,
+    loadCustomerDetail,
     custBranchId,
     setCustBranchId,
     fullName,
@@ -696,6 +1001,13 @@ export function useArmsApp() {
     setJobSearchQ,
     jobSearchHits,
     dashboard,
+    workshopLive,
+    setWorkshopLive,
+    workshopUpdatedAt,
+    workshopBranchId,
+    setWorkshopBranchId,
+    workshopSampleLimit,
+    setWorkshopSampleLimit,
     partNumber,
     setPartNumber,
     partName,
@@ -711,6 +1023,8 @@ export function useArmsApp() {
     parts,
     stocks,
     lowStockAlerts,
+    inventoryLive,
+    setInventoryLive,
     sourceBranchId,
     setSourceBranchId,
     destinationBranchId,
@@ -722,12 +1036,23 @@ export function useArmsApp() {
     transfers,
     billingInvoiceId,
     setBillingInvoiceId,
+    billingWarrantyPackId,
+    setBillingWarrantyPackId,
     billingMsg,
     billingErr,
     analytics,
     analyticsBranches,
     analyticsMsg,
     analyticsErr,
+    analyticsFrom,
+    setAnalyticsFrom,
+    analyticsTo,
+    setAnalyticsTo,
+    analyticsBranchFilter,
+    setAnalyticsBranchFilter,
+    analyticsLive,
+    setAnalyticsLive,
+    analyticsUpdatedAt,
     complianceGates,
     compliancePosture,
     complianceMsg,
@@ -735,6 +1060,7 @@ export function useArmsApp() {
     createCustomer,
     createVehicle,
     runSearch,
+    downloadBillingDocument,
     createJobCard,
     assignJobCard,
     startJobCard,
@@ -752,4 +1078,19 @@ export function useArmsApp() {
   }
 }
 
-export type ArmsAppViewModel = ReturnType<typeof useArmsApp>
+export type ArmsAppViewModel = ReturnType<typeof useArmsAppState>
+
+const ArmsAppContext = createContext<ArmsAppViewModel | null>(null)
+
+export function ArmsAppProvider({ children }: { children: ReactNode }) {
+  const value = useArmsAppState()
+  return createElement(ArmsAppContext.Provider, { value }, children)
+}
+
+export function useArmsApp(): ArmsAppViewModel {
+  const ctx = useContext(ArmsAppContext)
+  if (!ctx) {
+    throw new Error('useArmsApp must be used within ArmsAppProvider')
+  }
+  return ctx
+}
