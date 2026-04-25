@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { createE2eApplication } from './bootstrap-e2e-app';
+import { readFirstNdjsonLine } from './first-ndjson-line';
 
 describe('JobCards + WorkshopOps (e2e)', () => {
   let app: INestApplication<App>;
@@ -95,10 +96,22 @@ describe('JobCards + WorkshopOps (e2e)', () => {
     const dashboard = await request(app.getHttpServer())
       .get('/api/v1/workshop-ops/dashboard')
       .set(authHeaders())
-      .query({ branchId: 1 })
+      .query({ branchId: 1, limit: 100 })
       .expect(200);
 
     expect(dashboard.body.statusCounts.in_progress).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(dashboard.body.activeQueue)).toBe(true);
+    expect(dashboard.body.meta?.jobSampleLimit).toBe(100);
+    expect(dashboard.body.meta?.jobRowsLoaded).toBeGreaterThan(0);
+  });
+
+  it('streams workshop dashboard as NDJSON', async () => {
+    const first = (await readFirstNdjsonLine(
+      app,
+      '/api/v1/workshop-ops/dashboard/stream?branchId=1&limit=50',
+      authHeaders(),
+    )) as { type?: string; payload?: { meta?: { jobSampleLimit?: number } } };
+    expect(first.type).toBe('dashboard');
+    expect(first.payload?.meta?.jobSampleLimit).toBe(50);
   });
 });
