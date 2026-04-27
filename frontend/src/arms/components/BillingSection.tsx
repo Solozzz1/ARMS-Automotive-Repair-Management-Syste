@@ -24,6 +24,14 @@ export function BillingSection({ vm, canWrite }: ExtendedProps) {
               Invoice id
               <input value={vm.billingInvoiceId} onChange={(e) => vm.setBillingInvoiceId(e.target.value)} />
             </label>
+            <label>
+              Warranty pack id
+              <input
+                value={vm.billingWarrantyPackId}
+                onChange={(e) => vm.setBillingWarrantyPackId(e.target.value)}
+                placeholder="Set automatically after generate"
+              />
+            </label>
           </div>
           <div className="actions">
             <button type="button" onClick={() => void vm.createInvoiceFromJob()}>
@@ -31,6 +39,32 @@ export function BillingSection({ vm, canWrite }: ExtendedProps) {
             </button>
             <button type="button" onClick={() => void vm.generateWarrantyFromInvoice()}>
               Generate warranty pack
+            </button>
+          </div>
+          <div className="actions" data-testid="billing-document-downloads">
+            <button
+              type="button"
+              onClick={() => void vm.downloadBillingDocument('invoice', Number(vm.billingInvoiceId), 'html')}
+            >
+              Invoice HTML
+            </button>
+            <button
+              type="button"
+              onClick={() => void vm.downloadBillingDocument('invoice', Number(vm.billingInvoiceId), 'pdf')}
+            >
+              Invoice PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => void vm.downloadBillingDocument('warranty', Number(vm.billingWarrantyPackId), 'html')}
+            >
+              Warranty HTML
+            </button>
+            <button
+              type="button"
+              onClick={() => void vm.downloadBillingDocument('warranty', Number(vm.billingWarrantyPackId), 'pdf')}
+            >
+              Warranty PDF
             </button>
           </div>
         </fieldset>

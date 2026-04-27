@@ -17,11 +17,25 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
-  it('/health (GET)', () => {
-    return request(app.getHttpServer())
+  it('/health (GET)', async () => {
+    const res = await request(app.getHttpServer())
       .get('/api/v1/health')
-      .expect(200)
-      .expect({ status: 'ok', service: 'arms-api' });
+      .expect(200);
+    expect(res.body).toMatchObject({
+      status: 'ok',
+      service: 'arms-api',
+      database: 'ok',
+    });
+  });
+
+  it('/health/ready (GET) returns 200 when database is reachable', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(200);
+    expect(res.body).toMatchObject({
+      status: 'ok',
+      database: 'ok',
+    });
   });
 
   it('/roadmap/modules (GET)', async () => {
@@ -33,24 +47,46 @@ describe('AppController (e2e)', () => {
   });
 
   it('/auth-access/session (GET) should enforce auth headers', async () => {
+    const previousAllowHeaderAuth = process.env.ARMS_ALLOW_HEADER_AUTH;
+    process.env.ARMS_ALLOW_HEADER_AUTH = 'true';
     await request(app.getHttpServer())
       .get('/api/v1/auth-access/session')
       .expect(401);
 
-    const response = await request(app.getHttpServer())
-      .get('/api/v1/auth-access/session')
-      .set('x-arms-api-key', 'test-arms-key')
-      .set('x-arms-user-id', 'u-100')
-      .set('x-arms-role', 'service_manager')
-      .set('x-arms-branch-id', 'branch-1')
-      .expect(200);
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/auth-access/session')
+        .set('x-arms-api-key', 'test-arms-key')
+        .set('x-arms-user-id', 'u-100')
+        .set('x-arms-role', 'service_manager')
+        .set('x-arms-branch-id', 'branch-1')
+        .expect(200);
 
-    expect(response.body.authenticated).toBe(true);
-    expect(response.body.context).toEqual({
-      userId: 'u-100',
-      role: 'service_manager',
-      branchId: 'branch-1',
-    });
+      expect(response.body.authenticated).toBe(true);
+      expect(response.body.context).toEqual({
+        userId: 'u-100',
+        role: 'service_manager',
+        branchId: 'branch-1',
+      });
+    } finally {
+      process.env.ARMS_ALLOW_HEADER_AUTH = previousAllowHeaderAuth;
+    }
+  });
+
+  it('/auth-access/session (GET) should reject legacy header auth when disabled by env', async () => {
+    const previousAllowHeaderAuth = process.env.ARMS_ALLOW_HEADER_AUTH;
+    process.env.ARMS_ALLOW_HEADER_AUTH = 'false';
+    try {
+      await request(app.getHttpServer())
+        .get('/api/v1/auth-access/session')
+        .set('x-arms-api-key', 'test-arms-key')
+        .set('x-arms-user-id', 'u-100')
+        .set('x-arms-role', 'service_manager')
+        .set('x-arms-branch-id', 'branch-1')
+        .expect(401);
+    } finally {
+      process.env.ARMS_ALLOW_HEADER_AUTH = previousAllowHeaderAuth;
+    }
   });
 
   it('/auth/login (POST) issues JWT and session works with Bearer', async () => {

@@ -1,4 +1,9 @@
-export type ApiHealth = { status: string; service: string }
+export type ApiHealth = {
+  status: string
+  service: string
+  database?: string
+  error?: string
+}
 
 export type ModuleStatus = {
   module: string
@@ -16,6 +21,19 @@ export type CustomerRow = {
   branch?: Branch
 }
 
+/** Full customer from `GET /customers/:id` (includes nested vehicles). */
+export type CustomerDetailRow = CustomerRow & {
+  email?: string | null
+  vehicles?: Array<{
+    id: number
+    registrationPlate: string
+    make: string
+    model: string
+    year?: number | null
+    branch?: Branch
+  }>
+}
+
 export type JobCardRow = {
   id: number
   cardNumber: string
@@ -25,8 +43,84 @@ export type JobCardRow = {
 }
 
 export type WorkshopDashboard = {
+  branchId: number | null
+  meta?: {
+    jobSampleLimit: number
+    jobRowsLoaded: number
+    activeQueueDisplayCap: number
+  }
+  totals?: {
+    allCards: number
+    activeCards: number
+    completedCards: number
+  }
   statusCounts: Record<string, number>
-  activeQueue: Array<{ id: number; cardNumber: string; status: string; ageMinutes: number }>
+  activeQueue: Array<{
+    id: number
+    cardNumber: string | null
+    status: string
+    priority?: string
+    branchCode?: string
+    customerName?: string
+    vehiclePlate?: string
+    technicianId?: string | null
+    bayNumber?: string | null
+    ageMinutes: number
+  }>
+  bayUtilization?: {
+    capacity: number
+    baysInUse: number
+    percent: number
+    perBay: Array<{ bay: string; load: number }>
+  }
+  technicianWorkload?: Array<{ technicianId: string; activeCards: number }>
+}
+
+export type CrossBranchProfile = {
+  customer: CustomerRow & { email?: string | null }
+  vehicles: Array<{
+    id: number
+    registrationPlate: string
+    make: string
+    model: string
+    branch?: Branch
+  }>
+  registeredBranches: Branch[]
+}
+
+export type ServiceHistoryTimelineEntry = {
+  kind: 'job_card'
+  occurredAt: string
+  jobCard: {
+    id: number
+    cardNumber: string | null
+    status: string
+    branchCode: string
+    vehiclePlate: string
+    complaint: string
+  }
+  statusEvents: Array<{
+    at: string
+    fromStatus: string
+    toStatus: string
+    comment: string | null
+  }>
+  invoice:
+    | { id: number; invoiceNumber: string; total: string }
+    | { restricted: true }
+    | null
+  warranty:
+    | { id: number; packageReference: string }
+    | { restricted: true }
+    | null
+}
+
+export type ServiceHistoryResponse = {
+  scope: 'customer' | 'vehicle'
+  customerId: number
+  vehicleId: number | null
+  branchFilterApplied: number | null
+  timeline: ServiceHistoryTimelineEntry[]
 }
 
 export type PartRow = {
@@ -58,7 +152,9 @@ export type TransferRow = {
   id: number
   status: string
   quantity: number
-  part?: { partNumber: string }
+  part?: { partNumber: string; name?: string }
+  sourceBranch?: { code: string }
+  destinationBranch?: { code: string }
 }
 
 export type ComplianceGateRow = {
@@ -77,16 +173,41 @@ export type CompliancePosturePayload = {
   authentication?: { model?: string }
 }
 
+export type ComplianceAuditEventRow = {
+  id: number
+  eventType: string
+  actorRole: string
+  actorId: string
+  resource: string
+  details: string
+  createdAt: string
+}
+
+export type ComplianceAuditEventsPayload = {
+  generatedAt: string
+  count: number
+  events: ComplianceAuditEventRow[]
+}
+
 export type AnalyticsKpiPayload = {
   branchId: number | null
   kpis: {
     meanRepairCycleTimeMinutes: number
     bayUtilizationPercentage: number
     partsStockOutIncidenceRate: number
+    partsBilledJobCoveragePercent: number
     warrantyClaimRejectionRate: number
     invoiceTurnaroundTimeMinutes: number
     fleetBillingConsolidationCycleTimeMinutes: number
     userAdoptionByRole: Record<string, number>
+  }
+  metricDefinitions?: Record<string, string>
+  query?: {
+    from: string | null
+    to: string | null
+    limit: number
+    offset: number
+    jobsConsidered: number
   }
   snapshot: {
     completedJobs: number

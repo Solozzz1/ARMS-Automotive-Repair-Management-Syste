@@ -11,6 +11,13 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
       <p className="hint">
         Create part {'->'} set branch stock {'->'} raise transfer request {'->'} approve/complete transfer.
       </p>
+      {vm.lowStockAlerts.length > 0 && (
+        <div className="alerts-banner" role="status" data-testid="low-stock-alerts-banner">
+          <strong>Low stock: {vm.lowStockAlerts.length} SKU(s)</strong> — review reorder and transfers. Alerts refresh
+          with inventory load or live mode.
+        </div>
+      )}
+
       <fieldset>
         <legend>Part and stock</legend>
         <div className="grid">
@@ -44,6 +51,14 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
             Reorder level
             <input value={vm.reorderLevel} onChange={(e) => vm.setReorderLevel(e.target.value)} />
           </label>
+          <label className="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={vm.inventoryLive}
+              onChange={(e) => vm.setInventoryLive(e.target.checked)}
+            />{' '}
+            Live alerts & stock (~25s)
+          </label>
         </div>
         <div className="actions">
           {canWrite && (
@@ -61,6 +76,75 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
           </button>
         </div>
         {!canWrite && <p className="hint">Your role is read-only for part catalog and stock updates.</p>}
+        {vm.lowStockAlerts.length > 0 && (
+          <div data-testid="low-stock-alert-list">
+            <h3 className="hint" style={{ marginTop: '14px' }}>
+              Alert detail
+            </h3>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Part</th>
+                  <th>Branch</th>
+                  <th>On hand</th>
+                  <th>Reorder</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vm.lowStockAlerts.map((a) => (
+                  <tr key={a.stockId}>
+                    <td>
+                      {a.partNumber} — {a.partName}
+                    </td>
+                    <td>{a.branchCode}</td>
+                    <td>{a.quantityOnHand}</td>
+                    <td>{a.reorderLevel}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {vm.stocks.length > 0 && (
+          <div data-testid="stock-grid">
+            <h3 className="hint" style={{ marginTop: '14px' }}>
+              Stock by branch (low rows highlighted)
+            </h3>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Part</th>
+                  <th>Branch</th>
+                  <th>Qty</th>
+                  <th>Reorder</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vm.stocks.map((s) => {
+                  const low = s.quantityOnHand <= s.reorderLevel
+                  return (
+                    <tr
+                      key={s.id}
+                      style={
+                        low
+                          ? { background: 'rgba(245, 158, 11, 0.15)' }
+                          : undefined
+                      }
+                      data-low-stock={low ? 'true' : 'false'}
+                    >
+                      <td>
+                        {s.part.partNumber} — {s.part.name}
+                      </td>
+                      <td>{s.branchId}</td>
+                      <td>{s.quantityOnHand}</td>
+                      <td>{s.reorderLevel}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </fieldset>
 
       <fieldset>
@@ -118,12 +202,40 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
         {!canWrite && !canApproveTransfer && (
           <p className="hint">Your role can monitor transfer status, but cannot create or approve transfers.</p>
         )}
-        {vm.lowStockAlerts.length > 0 && (
-          <div className="hint">Low-stock alerts: {vm.lowStockAlerts.length}</div>
-        )}
         {vm.parts.length > 0 && <div className="hint">Parts catalog: {vm.parts.length}</div>}
-        {vm.stocks.length > 0 && <div className="hint">Stock rows: {vm.stocks.length}</div>}
-        {vm.transfers.length > 0 && <div className="hint">Transfer requests: {vm.transfers.length}</div>}
+        {vm.transfers.length > 0 && (
+          <div data-testid="transfer-status-table">
+            <h3 className="hint" style={{ marginTop: '12px' }}>
+              Transfer pipeline
+            </h3>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Id</th>
+                  <th>Part</th>
+                  <th>Qty</th>
+                  <th>Route</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vm.transfers.map((t) => (
+                  <tr key={t.id}>
+                    <td>{t.id}</td>
+                    <td>{t.part?.partNumber ?? '—'}</td>
+                    <td>{t.quantity}</td>
+                    <td>
+                      {t.sourceBranch?.code ?? '?'} → {t.destinationBranch?.code ?? '?'}
+                    </td>
+                    <td>
+                      <span className="branch-badge">{t.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </fieldset>
       {vm.inventoryErr && (
         <p className="msg error" role="alert">

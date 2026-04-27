@@ -19,11 +19,15 @@ import {
 } from './customer-vehicle.roles';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { CustomersService } from './customers.service';
 import { VehiclesService } from './vehicles.service';
 
 @Controller({ path: 'vehicles', version: '1' })
 export class VehiclesController {
-  constructor(private readonly vehiclesService: VehiclesService) {}
+  constructor(
+    private readonly vehiclesService: VehiclesService,
+    private readonly customersService: CustomersService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -36,6 +40,18 @@ export class VehiclesController {
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
   search(@Query('q') q: string, @Req() req: RequestWithAuth) {
     return this.vehiclesService.search(q ?? '', req.authContext!);
+  }
+
+  @Get(':id/service-history')
+  @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
+  serviceHistoryByVehicle(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.customersService.getServiceHistoryForVehicle(
+      id,
+      req.authContext!,
+    );
   }
 
   @Get(':id')

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AuditEventEntity } from '../audit-governance/audit-event.entity';
 import { BranchEntity } from '../customer-vehicle/entities/branch.entity';
 import { InvoiceEntity } from '../billing-warranty/entities/invoice.entity';
@@ -14,6 +14,14 @@ import {
   resolveQueryBranchId,
 } from '../auth-access/branch-scope.policy';
 import type { AuthContext } from '../auth-access/auth-types';
+
+export type AnalyticsKpiQuery = {
+  branchId?: number;
+  from?: Date;
+  to?: Date;
+  limit?: number;
+  offset?: number;
+};
 
 @Injectable()
 export class AnalyticsReportingService {
@@ -33,42 +41,76 @@ export class AnalyticsReportingService {
     private readonly configService: ConfigService,
   ) {}
 
-  async getKpis(auth: AuthContext, branchId?: number) {
+  async getKpis(auth: AuthContext, query: AnalyticsKpiQuery | number = {}) {
+    const opts: AnalyticsKpiQuery =
+      typeof query === 'number' ? { branchId: query } : query;
+    const branchId = opts.branchId;
+    const from = opts.from;
+    const to = opts.to;
+    const limit = Math.min(Math.max(opts.limit ?? 1000, 1), 5000);
+    const offset = Math.max(opts.offset ?? 0, 0);
+
     const effectiveBranch = resolveQueryBranchId(auth, branchId, 'analytics');
-    const jobCards =
-      effectiveBranch != null
-        ? await this.jobCardRepository.find({
-            where: { branchId: effectiveBranch },
-            take: 1000,
-          })
-        : await this.jobCardRepository.find({ take: 1000 });
-    const invoices =
-      effectiveBranch != null
-        ? await this.invoiceRepository.find({
-            where: { branchId: effectiveBranch },
-            relations: ['jobCard'],
-            take: 1000,
-          })
-        : await this.invoiceRepository.find({
-            relations: ['jobCard'],
-            take: 1000,
-          });
-    const stocks =
-      effectiveBranch != null
-        ? await this.stockRepository.find({
-            where: { branchId: effectiveBranch },
-            take: 1000,
-          })
-        : await this.stockRepository.find({ take: 1000 });
-    const warrantyPacks =
-      effectiveBranch != null
-        ? await this.warrantyRepository
-            .createQueryBuilder('w')
-            .innerJoin('w.invoice', 'inv')
-            .where('inv.branchId = :bid', { bid: effectiveBranch })
-            .take(1000)
-            .getMany()
-        : await this.warrantyRepository.find({ take: 1000 });
+    const jobQb = this.jobCardRepository.createQueryBuilder('jc');
+    if (effectiveBranch != null) {
+      jobQb.where('jc.branchId = :bid', { bid: effectiveBranch });
+    }
+    if (from) {
+      jobQb.andWhere('jc.createdAt >= :from', { from });
+    }
+    if (to) {
+      jobQb.andWhere('jc.createdAt <= :to', { to });
+    }
+    jobQb.orderBy('jc.id', 'DESC').skip(offset).take(limit);
+    const jobCards = await jobQb.getMany();
+
+    const invQb = this.invoiceRepository
+      .createQueryBuilder('inv')
+      .leftJoinAndSelect('inv.jobCard', 'jc');
+    if (effectiveBranch != null) {
+      invQb.where('inv.branchId = :bid', { bid: effectiveBranch });
+    }
+    if (from) {
+      invQb.andWhere('inv.issuedAt >= :from', { from });
+    }
+    if (to) {
+      invQb.andWhere('inv.issuedAt <= :to', { to });
+    }
+    invQb.orderBy('inv.id', 'DESC').skip(offset).take(limit);
+    const invoices = await invQb.getMany();
+
+    const stockQb = this.stockRepository.createQueryBuilder('s');
+    if (effectiveBranch != null) {
+      stockQb.where('s.branchId = :bid', { bid: effectiveBranch });
+    }
+    stockQb.take(limit);
+    const stocks = await stockQb.getMany();
+
+    let warrantyPacks: WarrantyPackageEntity[];
+    if (effectiveBranch != null) {
+      const wqb = this.warrantyRepository
+        .createQueryBuilder('w')
+        .innerJoin('w.invoice', 'inv')
+        .where('inv.branchId = :bid', { bid: effectiveBranch });
+      if (from) {
+        wqb.andWhere('w.generatedAt >= :from', { from });
+      }
+      if (to) {
+        wqb.andWhere('w.generatedAt <= :to', { to });
+      }
+      wqb.orderBy('w.id', 'DESC').skip(offset).take(limit);
+      warrantyPacks = await wqb.getMany();
+    } else {
+      const wqb = this.warrantyRepository.createQueryBuilder('w');
+      if (from) {
+        wqb.where('w.generatedAt >= :from', { from });
+      }
+      if (to) {
+        wqb.andWhere('w.generatedAt <= :to', { to });
+      }
+      wqb.orderBy('w.id', 'DESC').skip(offset).take(limit);
+      warrantyPacks = await wqb.getMany();
+    }
 
     const completedJobs = jobCards.filter(
       (j) => j.status === 'completed' && j.completedAt,
@@ -114,6 +156,28 @@ export class AnalyticsReportingService {
       stocks.length > 0
         ? Number(((lowStockCount / stocks.length) * 100).toFixed(2))
         : 0;
+
+    const completedInSample = jobCards.filter(
+      (j) => j.status === 'completed' && j.completedAt,
+    );
+    const completedIds = completedInSample.map((j) => j.id);
+    let partsBilledJobCoveragePercent = 0;
+    if (completedIds.length > 0) {
+      const invoicesForJobs = await this.invoiceRepository.find({
+        where: { jobCardId: In(completedIds) },
+        relations: ['lineItems'],
+      });
+      let withParts = 0;
+      for (const inv of invoicesForJobs) {
+        const hasParts = (inv.lineItems ?? []).some(
+          (l) => l.lineType === 'parts' && parseFloat(String(l.lineTotal)) > 0,
+        );
+        if (hasParts) withParts += 1;
+      }
+      partsBilledJobCoveragePercent = Number(
+        ((withParts / completedIds.length) * 100).toFixed(2),
+      );
+    }
 
     const invoiceMinutes = invoices
       .filter((inv) => inv.jobCard?.completedAt)
@@ -164,10 +228,24 @@ export class AnalyticsReportingService {
         meanRepairCycleTimeMinutes,
         bayUtilizationPercentage,
         partsStockOutIncidenceRate,
+        partsBilledJobCoveragePercent,
         warrantyClaimRejectionRate,
         invoiceTurnaroundTimeMinutes,
         fleetBillingConsolidationCycleTimeMinutes,
         userAdoptionByRole,
+      },
+      metricDefinitions: {
+        partsStockOutIncidenceRate:
+          'Share of stock SKUs in the sample at or below reorder level (inventory stock-out risk).',
+        partsBilledJobCoveragePercent:
+          'Share of completed jobs in the sample whose issued invoice includes a parts line with positive total (billing-based parts usage proxy).',
+      },
+      query: {
+        from: from?.toISOString() ?? null,
+        to: to?.toISOString() ?? null,
+        limit,
+        offset,
+        jobsConsidered: jobCards.length,
       },
       snapshot: {
         completedJobs: completedJobs.length,
@@ -188,7 +266,7 @@ export class AnalyticsReportingService {
       if (!branch) {
         return [];
       }
-      const data = await this.getKpis(auth, home);
+      const data = await this.getKpis(auth, { branchId: home });
       return [
         {
           branchCode: branch.code,
@@ -203,7 +281,7 @@ export class AnalyticsReportingService {
     });
     const summaries = [];
     for (const branch of branches) {
-      const data = await this.getKpis(auth, branch.id);
+      const data = await this.getKpis(auth, { branchId: branch.id });
       summaries.push({
         branchCode: branch.code,
         branchName: branch.name,

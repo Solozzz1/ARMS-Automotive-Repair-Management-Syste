@@ -107,4 +107,35 @@ describe('RBAC data scope (e2e)', () => {
       .set(tech)
       .expect(403);
   });
+
+  it('denies finance access to workshop dashboard while allowing service manager', async () => {
+    const finance = apiKeyAuth('finance', '1', 'finance-b1');
+    const manager = apiKeyAuth('service_manager', '1', 'manager-b1');
+
+    await request(app.getHttpServer())
+      .get('/api/v1/workshop-ops/dashboard')
+      .set(finance)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/workshop-ops/dashboard')
+      .set(manager)
+      .expect(200);
+  });
+
+  it('denies technician billing endpoints while allowing finance role path', async () => {
+    const technician = apiKeyAuth('technician', '1', 'tech-billing');
+    const finance = apiKeyAuth('finance', '1', 'finance-billing');
+
+    await request(app.getHttpServer())
+      .get('/api/v1/billing-warranty/invoices/1')
+      .set(technician)
+      .expect(403);
+
+    const financeRead = await request(app.getHttpServer())
+      .get('/api/v1/billing-warranty/invoices/1')
+      .set(finance);
+    expect(financeRead.status).not.toBe(403);
+    expect([200, 404]).toContain(financeRead.status);
+  });
 });

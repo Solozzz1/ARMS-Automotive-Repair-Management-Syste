@@ -4,6 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditGovernanceModule } from '../audit-governance/audit-governance.module';
+import { BranchEntity } from '../customer-vehicle/entities/branch.entity';
+import { ArmsUsersAdminController } from './arms-users-admin.controller';
 import { AuthController } from './auth.controller';
 import { AuthAccessController } from './auth-access.controller';
 import { AuthAccessGuard } from './auth-access.guard';
@@ -16,7 +18,7 @@ import { UserSeedService } from './user-seed.service';
 @Module({
   imports: [
     AuditGovernanceModule,
-    TypeOrmModule.forFeature([ArmsUserEntity]),
+    TypeOrmModule.forFeature([ArmsUserEntity, BranchEntity]),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
@@ -39,7 +41,7 @@ import { UserSeedService } from './user-seed.service';
       },
     }),
   ],
-  controllers: [AuthController, AuthAccessController],
+  controllers: [AuthController, AuthAccessController, ArmsUsersAdminController],
   providers: [
     AuthAccessService,
     UserSeedService,

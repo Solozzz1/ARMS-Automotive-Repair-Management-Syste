@@ -47,6 +47,18 @@ export class CustomersController {
     return this.customersService.getCrossBranchProfile(id, req.authContext!);
   }
 
+  @Get(':id/service-history')
+  @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
+  serviceHistoryByCustomer(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.customersService.getServiceHistoryForCustomer(
+      id,
+      req.authContext!,
+    );
+  }
+
   @Get(':id')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
   findOne(@Param('id', ParseIntPipe) id: number, @Req() req: RequestWithAuth) {

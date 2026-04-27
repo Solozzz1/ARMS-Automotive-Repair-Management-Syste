@@ -128,4 +128,58 @@ describe('CustomerVehicle (e2e)', () => {
       })
       .expect(409);
   });
+
+  it('customer and vehicle service-history include job cards', async () => {
+    const suffix = Date.now();
+    const cust = await request(app.getHttpServer())
+      .post('/api/v1/customers')
+      .set(authHeaders())
+      .send({
+        branchId: 1,
+        fullName: 'Service History E2E',
+        phone: `+263779${String(suffix).slice(-8)}`,
+      })
+      .expect(201);
+    const veh = await request(app.getHttpServer())
+      .post('/api/v1/vehicles')
+      .set(authHeaders())
+      .send({
+        customerId: cust.body.id,
+        branchId: 1,
+        registrationPlate: `sh-${suffix}`.slice(0, 24),
+        make: 'Honda',
+        model: 'Civic',
+      })
+      .expect(201);
+    const job = await request(app.getHttpServer())
+      .post('/api/v1/job-cards')
+      .set(authHeaders())
+      .send({
+        customerId: cust.body.id,
+        vehicleId: veh.body.id,
+        branchId: 1,
+        complaint: 'E2E unified service history.',
+      })
+      .expect(201);
+    const byCustomer = await request(app.getHttpServer())
+      .get(`/api/v1/customers/${cust.body.id}/service-history`)
+      .set(authHeaders())
+      .expect(200);
+    expect(Array.isArray(byCustomer.body.timeline)).toBe(true);
+    expect(
+      byCustomer.body.timeline.some(
+        (row: { jobCard: { id: number } }) => row.jobCard.id === job.body.id,
+      ),
+    ).toBe(true);
+    const byVehicle = await request(app.getHttpServer())
+      .get(`/api/v1/vehicles/${veh.body.id}/service-history`)
+      .set(authHeaders())
+      .expect(200);
+    expect(byVehicle.body.scope).toBe('vehicle');
+    expect(
+      byVehicle.body.timeline.some(
+        (row: { jobCard: { id: number } }) => row.jobCard.id === job.body.id,
+      ),
+    ).toBe(true);
+  });
 });

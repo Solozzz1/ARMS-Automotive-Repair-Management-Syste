@@ -11,6 +11,8 @@ import { VehicleEntity } from './entities/vehicle.entity';
 import { VehiclesController } from './vehicles.controller';
 import { VehiclesService } from './vehicles.service';
 import { JobCardEntity } from '../job-cards/entities/job-card.entity';
+import { InvoiceEntity } from '../billing-warranty/entities/invoice.entity';
+import { WarrantyPackageEntity } from '../billing-warranty/entities/warranty-package.entity';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { JobCardEntity } from '../job-cards/entities/job-card.entity';
       CustomerEntity,
       VehicleEntity,
       JobCardEntity,
+      InvoiceEntity,
+      WarrantyPackageEntity,
     ]),
     AuditGovernanceModule,
   ],

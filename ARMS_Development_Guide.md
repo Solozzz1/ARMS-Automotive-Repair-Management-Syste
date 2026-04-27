@@ -242,5 +242,36 @@ Legend: R = Responsible, A = Accountable, C = Consulted, I = Informed.
 
 This document is the execution baseline for ARMS and should be version-controlled. Any scope or architecture change must pass formal change control and maintain traceability to business objectives.
 
+## 16) Authentication and authorization (implemented pipeline)
+This section ties **FR8 / security NFR** expectations to the running NestJS + React stack.
 
- start cleaning up the large single-file frontend into smaller components without changing behavior.
+### 16.1 Authentication (AuthN)
+
+- **Primary path:** `POST /api/v1/auth/login` validates `arms_users` (bcrypt password, active flag, known role) and returns a **JWT** with claims `sub` (login id), `role`, `bid` (branch id). Clients send `Authorization: Bearer <token>` on protected routes.
+- **Legacy / integration path (opt-in):** `x-arms-api-key` matching `ARMS_API_KEY`, plus `x-arms-user-id`, `x-arms-role`, `x-arms-branch-id`. Enabled only when `ARMS_ALLOW_HEADER_AUTH=true` in `.env`. Not a substitute for staff password login in production.
+- **Global guard:** `AuthAccessGuard` runs on all non-`@Public()` routes and attaches `request.authContext` (`userId`, `role`, `branchId`).
+- **MFA:** When `ARMS_MFA_MODE=enforce`, roles listed in `MFA_PRIVILEGED_ROLES` must send `x-arms-mfa-verified` on every authenticated request (after IdP MFA). Configure via `.env` only.
+
+### 16.2 Authorization (AuthZ)
+
+- **Role policies:** `RolesGuard` enforces `@Roles(...)` on controllers where declared; mismatch returns **403**.
+- **Data scope:** Domain services use branch-scope helpers (`resolveQueryBranchId`, `assertBranchAllowed`, etc.) so users cannot access or mutate data outside allowed branches.
+- **Frontend:** React RBAC (`canAccessModule`, `canPerformAction`) controls which dashboard tabs and actions appear; **enforcement remains on the API**.
+
+### 16.3 Configuration
+
+- Secrets and toggles (`ARMS_JWT_SECRET`, `ARMS_API_KEY`, `ARMS_ALLOW_HEADER_AUTH`, `PORT`, `CORS_ORIGIN`, MFA settings) are **environment-driven** per §2.3 and §4.4.
+- If `PORT` is busy and `PORT_AUTO_INCREMENT=true`, the API may bind to `PORT+1`; point the SPA at that origin. For **local Vite dev**, you can omit `VITE_API_BASE_URL` and use the default **same-origin `/api` proxy** (`VITE_DEV_PROXY_TARGET` defaults to `http://localhost:3000`), or set an explicit `VITE_API_BASE_URL` instead.
+
+### 16.4 Frontend code layout (SPA)
+
+- **Session helpers:** `frontend/src/arms/armsSession.ts` — JWT decode/expiry, initial token read, preferred branch for legacy header mode.
+- **App state and API:** `frontend/src/arms/useArmsApp.ts` — shared view-model for dashboard sections (large hook by design until further domain splits).
+- **Dashboard shell:** `frontend/src/pages/DashboardApp.tsx` plus `frontend/src/pages/dashboard/*` — navigation, routing sync, and lazy-loaded module panels aligned with RBAC.
+
+### 16.5 Staff admin API and health probes
+
+- **Staff directory:** `GET|POST|PATCH /api/v1/auth-access/admin/users` — roles `admin` and `system_supervisor`. Branch **admin** is limited to their **home branch** (list, read, create, update). **system_supervisor** is org-wide. Cross-branch user id access for a branch admin returns **404** (not 403) to reduce account enumeration. Deactivation uses `active: false`; there is no hard delete of `arms_users`.
+- **Bootstrap super admin:** from `backend/`, `npm run ensure-super-admin` (env `ARMS_SUPER_ADMIN_PASSWORD`, optional `ARMS_SUPER_ADMIN_LOGIN_ID`) creates or updates a `system_supervisor` account for first-time staff provisioning.
+- **Health:** `GET /api/v1/health` includes a DB check in the JSON body while staying **200** for backwards compatibility. **`GET /api/v1/health/ready`** returns **503** when the database is unavailable — use for readiness / load balancer probes; use `/health` for simple liveness.
+- **Audit UI:** `GET /api/v1/compliance/audit-events` is wired in the React **Compliance** dashboard section for **admin** and **system_supervisor** (matches `COMPLIANCE_AUDIT_QUERY_ROLES` on the API).

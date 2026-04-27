@@ -10,6 +10,11 @@ import {
   type ReactNode,
 } from 'react'
 import { ARMS_TOKEN_KEY, getApiBaseUrl } from './constants'
+import {
+  decodeJwtSession,
+  readInitialAccessToken,
+  resolvePreferredBranchId,
+} from './armsSession'
 import { effectiveUiRole } from './rbac'
 import { armsFetch } from '../logging/armsFetch'
 import { consumeNdjsonStream } from './ndjsonStream'
@@ -17,6 +22,7 @@ import type {
   AnalyticsKpiPayload,
   ApiHealth,
   Branch,
+  ComplianceAuditEventsPayload,
   ComplianceGatesPayload,
   CompliancePosturePayload,
   CrossBranchProfile,
@@ -31,39 +37,6 @@ import type {
   TransferRow,
   WorkshopDashboard,
 } from './types'
-
-function readInitialAccessToken(): string {
-  const stored = sessionStorage.getItem(ARMS_TOKEN_KEY) ?? ''
-  const envTok = import.meta.env.VITE_ARMS_ACCESS_TOKEN ?? ''
-  return stored || envTok
-}
-
-function decodeJwtSession(token: string): { userId: string; role: string; branchId: string } | null {
-  try {
-    const part = token.split('.')[1]
-    if (!part) return null
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    const json = JSON.parse(atob(b64)) as { sub?: string; role?: string; bid?: string }
-    if (!json.sub || !json.role || json.bid === undefined) return null
-    return { userId: json.sub, role: json.role, branchId: String(json.bid) }
-  } catch {
-    return null
-  }
-}
-
-function resolvePreferredBranchId(
-  sessionBranchId: string | undefined,
-  accessToken: string,
-): string {
-  const s = sessionBranchId?.trim()
-  if (s) return s
-  const legacy = import.meta.env.VITE_ARMS_USE_LEGACY_API_KEY_HEADERS === 'true'
-  const key = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
-  if (legacy && key && !accessToken.trim()) {
-    return (import.meta.env.VITE_ARMS_BRANCH_ID ?? '1').trim()
-  }
-  return '1'
-}
 
 function useArmsAppState() {
   const [apiHealth, setApiHealth] = useState<ApiHealth | 'loading' | 'error'>('loading')
@@ -253,6 +226,7 @@ function useArmsAppState() {
   const [analyticsUpdatedAt, setAnalyticsUpdatedAt] = useState<string | null>(null)
   const [complianceGates, setComplianceGates] = useState<ComplianceGatesPayload | null>(null)
   const [compliancePosture, setCompliancePosture] = useState<CompliancePosturePayload | null>(null)
+  const [complianceAudit, setComplianceAudit] = useState<ComplianceAuditEventsPayload | null>(null)
   const [complianceMsg, setComplianceMsg] = useState<string | null>(null)
   const [complianceErr, setComplianceErr] = useState<string | null>(null)
 
@@ -929,6 +903,25 @@ function useArmsAppState() {
     }
   }
 
+  const loadComplianceAuditEvents = async (opts?: { limit?: number; eventType?: string }) => {
+    setComplianceErr(null)
+    setComplianceMsg(null)
+    try {
+      const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200)
+      const params = new URLSearchParams({ limit: String(limit) })
+      const et = opts?.eventType?.trim()
+      if (et) params.set('eventType', et)
+      const res = await armsFetch(`${base}/api/v1/compliance/audit-events?${params}`, {
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(await res.text())
+      setComplianceAudit((await res.json()) as ComplianceAuditEventsPayload)
+      setComplianceMsg('Audit events loaded')
+    } catch (e) {
+      setComplianceErr(e instanceof Error ? e.message : 'Audit query failed')
+    }
+  }
+
   return {
     base,
     authHeaders,
@@ -1055,6 +1048,7 @@ function useArmsAppState() {
     analyticsUpdatedAt,
     complianceGates,
     compliancePosture,
+    complianceAudit,
     complianceMsg,
     complianceErr,
     createCustomer,
@@ -1075,6 +1069,7 @@ function useArmsAppState() {
     generateWarrantyFromInvoice,
     loadAnalytics,
     loadComplianceEvidence,
+    loadComplianceAuditEvents,
   }
 }
 

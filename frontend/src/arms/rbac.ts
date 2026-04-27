@@ -95,6 +95,21 @@ const COMPLIANCE_READ: readonly ArmsRole[] = [
   'system_supervisor',
 ]
 
+const STAFF_ACCOUNTS_READ: readonly ArmsRole[] = ['admin', 'system_supervisor']
+
+/** Same order as backend `ARMS_ROLE_VALUES` (staff admin UI). */
+export const ARMS_ROLE_VALUES: readonly ArmsRole[] = [
+  'service_advisor',
+  'service_manager',
+  'technician',
+  'parts_team',
+  'finance',
+  'executive',
+  'admin',
+  'finance_approver',
+  'system_supervisor',
+]
+
 export type ArmsModule =
   | 'customerVehicle'
   | 'jobWorkshop'
@@ -102,6 +117,7 @@ export type ArmsModule =
   | 'billing'
   | 'analytics'
   | 'compliance'
+  | 'staffAccounts'
 
 export type ArmsAction =
   | 'customerVehicleWrite'
@@ -110,6 +126,7 @@ export type ArmsAction =
   | 'inventoryWrite'
   | 'inventoryTransferApprove'
   | 'billingWrite'
+  | 'staffAccountsWrite'
 
 function roleIn(role: ArmsRole, list: readonly ArmsRole[]): boolean {
   return list.includes(role)
@@ -126,8 +143,9 @@ export function effectiveUiRole(
   if (tok && sessionRole && isArmsRole(sessionRole)) {
     return sessionRole
   }
+  const legacy = import.meta.env.VITE_ARMS_USE_LEGACY_API_KEY_HEADERS === 'true'
   const key = (import.meta.env.VITE_ARMS_API_KEY ?? '').trim()
-  if (key && !tok) {
+  if (legacy && key && !tok) {
     const r = import.meta.env.VITE_ARMS_ROLE ?? 'service_manager'
     return isArmsRole(r) ? r : null
   }
@@ -154,6 +172,8 @@ export function canAccessModule(
       return roleIn(role, ANALYTICS_READ)
     case 'compliance':
       return roleIn(role, COMPLIANCE_READ)
+    case 'staffAccounts':
+      return roleIn(role, STAFF_ACCOUNTS_READ)
     default:
       return false
   }
@@ -202,6 +222,13 @@ const BILLING_WRITE: readonly ArmsRole[] = [
   'system_supervisor',
 ]
 
+const STAFF_ACCOUNTS_WRITE: readonly ArmsRole[] = ['admin', 'system_supervisor']
+
+/** Matches backend COMPLIANCE_AUDIT_QUERY_ROLES (GET /compliance/audit-events). */
+export function canQueryComplianceAudit(role: ArmsRole | null): boolean {
+  return role === 'admin' || role === 'system_supervisor'
+}
+
 export function canPerformAction(
   role: ArmsRole | null,
   action: ArmsAction,
@@ -222,6 +249,8 @@ export function canPerformAction(
       return roleIn(role, INVENTORY_TRANSFER_APPROVE)
     case 'billingWrite':
       return roleIn(role, BILLING_WRITE)
+    case 'staffAccountsWrite':
+      return roleIn(role, STAFF_ACCOUNTS_WRITE)
     default:
       return false
   }

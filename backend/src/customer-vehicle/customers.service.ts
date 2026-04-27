@@ -4,9 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { In, Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
 import {
+  assertBranchAllowed,
   canReassignMasterBranch,
   customerHasTouchpointAtBranch,
   homeBranchId,
@@ -14,6 +15,8 @@ import {
   resolveQueryBranchId,
 } from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
+import { InvoiceEntity } from '../billing-warranty/entities/invoice.entity';
+import { WarrantyPackageEntity } from '../billing-warranty/entities/warranty-package.entity';
 import { JobCardEntity } from '../job-cards/entities/job-card.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -30,6 +33,10 @@ export class CustomersService {
     private readonly vehicleRepository: Repository<VehicleEntity>,
     @InjectRepository(JobCardEntity)
     private readonly jobCardRepository: Repository<JobCardEntity>,
+    @InjectRepository(InvoiceEntity)
+    private readonly invoiceRepository: Repository<InvoiceEntity>,
+    @InjectRepository(WarrantyPackageEntity)
+    private readonly warrantyRepository: Repository<WarrantyPackageEntity>,
     private readonly branchesService: BranchesService,
     private readonly auditGovernanceService: AuditGovernanceService,
   ) {}
@@ -209,6 +216,46 @@ export class CustomersService {
     };
   }
 
+  async assertCustomerReadableWithTouchpoint(
+    customerId: number,
+    auth: AuthContext,
+  ): Promise<CustomerEntity> {
+    const customer = await this.customerRepository.findOne({
+      where: { id: customerId },
+      relations: ['branch'],
+    });
+    if (!customer) {
+      throw new NotFoundException(`Customer ${customerId} not found`);
+    }
+    await this.assertCustomerMasterDataVisibleForEntity(customer, auth);
+    return customer;
+  }
+
+  async getServiceHistoryForCustomer(customerId: number, auth: AuthContext) {
+    await this.assertCustomerReadableWithTouchpoint(customerId, auth);
+    return this.buildServiceHistory({
+      customerId,
+      vehicleId: undefined,
+      auth,
+    });
+  }
+
+  async getServiceHistoryForVehicle(vehicleId: number, auth: AuthContext) {
+    const vehicle = await this.vehicleRepository.findOne({
+      where: { id: vehicleId },
+      relations: ['branch', 'customer', 'customer.branch'],
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    }
+    await this.assertCustomerReadableWithTouchpoint(vehicle.customerId, auth);
+    return this.buildServiceHistory({
+      customerId: vehicle.customerId,
+      vehicleId,
+      auth,
+    });
+  }
+
   async assertCustomerExists(customerId: number): Promise<CustomerEntity> {
     const c = await this.customerRepository.findOne({
       where: { id: customerId },
@@ -217,6 +264,129 @@ export class CustomersService {
       throw new NotFoundException(`Customer ${customerId} not found`);
     }
     return c;
+  }
+
+  private canViewBillingDetails(auth: AuthContext, branchId: number): boolean {
+    try {
+      assertBranchAllowed(auth, branchId, 'billing');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async buildServiceHistory(opts: {
+    customerId: number;
+    vehicleId?: number;
+    auth: AuthContext;
+  }) {
+    const { customerId, vehicleId, auth } = opts;
+    const branchFilter = isOrgWideReader(auth.role, 'master')
+      ? undefined
+      : homeBranchId(auth);
+
+    const qb = this.jobCardRepository
+      .createQueryBuilder('jc')
+      .leftJoinAndSelect('jc.branch', 'branch')
+      .leftJoinAndSelect('jc.vehicle', 'vehicle')
+      .leftJoinAndSelect('jc.statusEvents', 'ev')
+      .where('jc.customerId = :cid', { cid: customerId })
+      .orderBy('jc.id', 'DESC')
+      .take(200);
+    if (branchFilter != null) {
+      qb.andWhere('jc.branchId = :jb', { jb: branchFilter });
+    }
+    if (vehicleId != null) {
+      qb.andWhere('jc.vehicleId = :vid', { vid: vehicleId });
+    }
+    const jobs = await qb.getMany();
+
+    for (const j of jobs) {
+      j.statusEvents = [...(j.statusEvents ?? [])].sort(
+        (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
+      );
+    }
+
+    const jobIds = jobs.map((j) => j.id);
+    const invoices =
+      jobIds.length === 0
+        ? []
+        : await this.invoiceRepository.find({
+            where: { jobCardId: In(jobIds) },
+          });
+    const invByJob = new Map(invoices.map((i) => [i.jobCardId, i]));
+
+    const invoiceIds = invoices.map((i) => i.id);
+    const warranties =
+      invoiceIds.length === 0
+        ? []
+        : await this.warrantyRepository.find({
+            where: { invoiceId: In(invoiceIds) },
+          });
+    const warByInvoice = new Map(warranties.map((w) => [w.invoiceId, w]));
+
+    type InvoiceSummary =
+      | { id: number; invoiceNumber: string; total: string }
+      | { restricted: true };
+    type WarrantySummary =
+      | { id: number; packageReference: string }
+      | { restricted: true };
+
+    const timeline = jobs.map((job) => {
+      const occurredAt = (job.completedAt ?? job.createdAt).toISOString();
+      const inv = invByJob.get(job.id);
+      let invoice: InvoiceSummary | null = null;
+      let warranty: WarrantySummary | null = null;
+      if (inv) {
+        if (this.canViewBillingDetails(auth, inv.branchId)) {
+          invoice = {
+            id: inv.id,
+            invoiceNumber: inv.invoiceNumber,
+            total: inv.total,
+          };
+          const w = warByInvoice.get(inv.id);
+          if (w) {
+            warranty = { id: w.id, packageReference: w.packageReference };
+          }
+        } else {
+          invoice = { restricted: true };
+          if (warByInvoice.has(inv.id)) {
+            warranty = { restricted: true };
+          }
+        }
+      }
+
+      return {
+        kind: 'job_card' as const,
+        occurredAt,
+        jobCard: {
+          id: job.id,
+          cardNumber: job.cardNumber,
+          status: job.status,
+          branchCode: job.branch.code,
+          vehiclePlate: job.vehicle.registrationPlate,
+          complaint: job.complaint.slice(0, 500),
+        },
+        statusEvents: (job.statusEvents ?? []).map((ev) => ({
+          at: ev.createdAt.toISOString(),
+          fromStatus: ev.fromStatus,
+          toStatus: ev.toStatus,
+          comment: ev.comment,
+        })),
+        invoice,
+        warranty,
+      };
+    });
+
+    timeline.sort((a, b) => +new Date(b.occurredAt) - +new Date(a.occurredAt));
+
+    return {
+      scope: vehicleId != null ? ('vehicle' as const) : ('customer' as const),
+      customerId,
+      vehicleId: vehicleId ?? null,
+      branchFilterApplied: branchFilter ?? null,
+      timeline,
+    };
   }
 
   private async loadJobBranchIdsForCustomer(

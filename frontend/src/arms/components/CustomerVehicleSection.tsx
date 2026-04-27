@@ -10,8 +10,9 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
       <h2>Customer and vehicle intake (Sprint 3)</h2>
       {!vm.hasApiKey && (
         <p className="hint">
-          Sign in above, or set <code>VITE_ARMS_API_KEY</code> in <code>frontend/.env</code> to match{' '}
-          <code>ARMS_API_KEY</code> on the backend (legacy mode), then reload.
+          Sign in with JWT (or use the inline auth panel), or enable legacy headers:{' '}
+          <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code> and <code>VITE_ARMS_API_KEY</code>{' '}
+          matching backend <code>ARMS_API_KEY</code>, then reload.
         </p>
       )}
       {vm.hasApiKey && (
@@ -129,6 +130,154 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
                   </li>
                 ))}
               </ul>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Retrieve customer record</legend>
+            <p className="hint">
+              Loads <code>GET /customers/:id</code> with nested vehicles (register/update via API; this is the
+              guided retrieve path for objective 1).
+            </p>
+            <div className="grid">
+              <label>
+                Customer id
+                <input
+                  value={vm.profileCustomerId}
+                  onChange={(e) => vm.setProfileCustomerId(e.target.value)}
+                  placeholder="From search, last create, or type id"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="button" onClick={() => void vm.loadCustomerDetail()}>
+                Load full customer
+              </button>
+            </div>
+            {vm.customerDetail && (
+              <div className="panel" data-testid="customer-detail-panel">
+                <p>
+                  <strong>{vm.customerDetail.fullName}</strong> — {vm.customerDetail.phone}
+                  {vm.customerDetail.email ? ` — ${vm.customerDetail.email}` : ''}
+                  {vm.customerDetail.branch ? ` — ${vm.customerDetail.branch.code}` : ''} — id{' '}
+                  {vm.customerDetail.id}
+                </p>
+                <h3 className="hint" style={{ marginTop: '10px' }}>
+                  Vehicles on file
+                </h3>
+                {(vm.customerDetail.vehicles?.length ?? 0) === 0 ? (
+                  <p className="hint">No vehicles yet.</p>
+                ) : (
+                  <ul className="search-results">
+                    {vm.customerDetail.vehicles!.map((v) => (
+                      <li key={v.id}>
+                        <strong>{v.registrationPlate}</strong> — {v.make} {v.model}
+                        {v.branch ? ` (${v.branch.code})` : ''} — vehicle id {v.id}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Cross-branch profile and service history</legend>
+            <div className="grid">
+              <label>
+                Customer id (profile / history)
+                <input
+                  value={vm.profileCustomerId}
+                  onChange={(e) => vm.setProfileCustomerId(e.target.value)}
+                  placeholder="Same id as above, or from search"
+                />
+              </label>
+              <label>
+                Vehicle id (optional — vehicle-scoped history)
+                <input
+                  value={vm.historyVehicleId}
+                  onChange={(e) => vm.setHistoryVehicleId(e.target.value)}
+                  placeholder="From profile vehicles list"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="button" onClick={() => void vm.loadCrossBranchProfile()}>
+                Load cross-branch profile
+              </button>
+              <button type="button" onClick={() => void vm.loadCustomerServiceHistory()}>
+                Load customer service history
+              </button>
+              <button type="button" onClick={() => void vm.loadVehicleServiceHistory()}>
+                Load vehicle service history
+              </button>
+            </div>
+            {vm.crossBranchProfile && (
+              <div className="panel cross-branch-profile" data-testid="cross-branch-profile">
+                <p>
+                  <strong>{vm.crossBranchProfile.customer.fullName}</strong> —{' '}
+                  {vm.crossBranchProfile.customer.phone}
+                  {vm.crossBranchProfile.customer.branch
+                    ? ` — home branch ${vm.crossBranchProfile.customer.branch.code}`
+                    : ''}
+                </p>
+                <p className="hint">
+                  Registered branches:{' '}
+                  {vm.crossBranchProfile.registeredBranches.map((b) => b.code).join(', ')}
+                </p>
+                <ul className="search-results">
+                  {vm.crossBranchProfile.vehicles.map((v) => (
+                    <li key={v.id}>
+                      <strong>{v.registrationPlate}</strong> — {v.make} {v.model}
+                      {v.branch ? ` (${v.branch.code})` : ''} — vehicle id {v.id}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {vm.serviceHistory && vm.serviceHistory.timeline.length > 0 && (
+              <div className="service-history" data-testid="service-history-timeline">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Branch</th>
+                      <th>Job</th>
+                      <th>Status</th>
+                      <th>Vehicle</th>
+                      <th>Invoice / warranty</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vm.serviceHistory.timeline.map((row) => (
+                      <tr key={row.jobCard.id}>
+                        <td>{new Date(row.occurredAt).toLocaleString()}</td>
+                        <td>
+                          <span className="branch-badge">{row.jobCard.branchCode}</span>
+                        </td>
+                        <td>
+                          {row.jobCard.cardNumber ?? `#${row.jobCard.id}`}
+                        </td>
+                        <td>{row.jobCard.status}</td>
+                        <td>{row.jobCard.vehiclePlate}</td>
+                        <td>
+                          {row.invoice && 'restricted' in row.invoice
+                            ? 'Invoice (restricted)'
+                            : row.invoice
+                              ? `${row.invoice.invoiceNumber} (${row.invoice.total})`
+                              : '—'}
+                          <br />
+                          {row.warranty && 'restricted' in row.warranty
+                            ? 'Warranty (restricted)'
+                            : row.warranty
+                              ? row.warranty.packageReference
+                              : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </fieldset>
         </>

@@ -1,15 +1,30 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
-import { assertPrivilegedMfaIfEnforced } from './mfa-policy';
+import { BranchEntity } from '../customer-vehicle/entities/branch.entity';
+import { parseBooleanFlag } from '../logging/logging.config';
+import {
+  assertStaffUserCreateHomeBranch,
+  assertStaffUserPatchBranchAllowed,
+  assertStaffUserRowVisibleOrNotFound,
+  resolveStaffUserListBranchFilter,
+} from './branch-scope.policy';
 import { ArmsJwtAccessClaims, AuthContext, isArmsRole } from './auth-types';
+import { CreateArmsUserDto } from './dto/create-arms-user.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdateArmsUserDto } from './dto/update-arms-user.dto';
 import { ArmsUserEntity } from './entities/arms-user.entity';
 import { jwtExpiryToSeconds } from './jwt-expiry';
-import { parseBooleanFlag } from '../logging/logging.config';
+import { assertPrivilegedMfaIfEnforced } from './mfa-policy';
 
 @Injectable()
 export class AuthAccessService {
@@ -18,6 +33,8 @@ export class AuthAccessService {
     private readonly jwtService: JwtService,
     @InjectRepository(ArmsUserEntity)
     private readonly armsUsers: Repository<ArmsUserEntity>,
+    @InjectRepository(BranchEntity)
+    private readonly branches: Repository<BranchEntity>,
   ) {}
 
   async login(dto: LoginDto) {
@@ -95,12 +112,9 @@ export class AuthAccessService {
       throw new UnauthorizedException('Invalid or missing ARMS API key.');
     }
 
-    const nodeEnv = this.configService
-      .get<string>('NODE_ENV', 'development')
-      .toLowerCase();
     const allowHeaderAuth = parseBooleanFlag(
       this.configService.get<string>('ARMS_ALLOW_HEADER_AUTH'),
-      nodeEnv !== 'production',
+      false,
     );
     if (!allowHeaderAuth) {
       throw new UnauthorizedException(
@@ -143,5 +157,98 @@ export class AuthAccessService {
       return value[0] ?? '';
     }
     return value ?? '';
+  }
+
+  async listArmsUsers(auth: AuthContext, branchIdFilter?: number) {
+    const branch = resolveStaffUserListBranchFilter(auth, branchIdFilter);
+    const where = branch != null ? { branchId: branch } : undefined;
+    const rows = await this.armsUsers.find({
+      where,
+      order: { id: 'ASC' },
+    });
+    return rows.map((u) => this.toPublicArmsUser(u));
+  }
+
+  async getArmsUser(auth: AuthContext, id: number) {
+    const u = await this.armsUsers.findOne({ where: { id } });
+    if (!u) {
+      throw new NotFoundException('User not found.');
+    }
+    assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
+    return this.toPublicArmsUser(u);
+  }
+
+  async createArmsUser(auth: AuthContext, dto: CreateArmsUserDto) {
+    await this.assertBranchExists(dto.branchId);
+    assertStaffUserCreateHomeBranch(auth, dto.branchId);
+    const existing = await this.armsUsers.findOne({
+      where: { loginId: dto.loginId },
+    });
+    if (existing) {
+      throw new ConflictException('loginId is already in use.');
+    }
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const saved = await this.armsUsers.save(
+      this.armsUsers.create({
+        loginId: dto.loginId,
+        passwordHash,
+        role: dto.role,
+        branchId: dto.branchId,
+        active: dto.active ?? true,
+      }),
+    );
+    return this.toPublicArmsUser(saved);
+  }
+
+  async updateArmsUser(auth: AuthContext, id: number, dto: UpdateArmsUserDto) {
+    const hasChange =
+      dto.password != null ||
+      dto.role != null ||
+      dto.branchId != null ||
+      dto.active != null;
+    if (!hasChange) {
+      throw new BadRequestException('No fields to update.');
+    }
+    const u = await this.armsUsers.findOne({ where: { id } });
+    if (!u) {
+      throw new NotFoundException('User not found.');
+    }
+    assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
+    assertStaffUserPatchBranchAllowed(auth, dto.branchId, u.branchId);
+    if (dto.branchId != null) {
+      await this.assertBranchExists(dto.branchId);
+    }
+    if (dto.password != null) {
+      u.passwordHash = await bcrypt.hash(dto.password, 10);
+    }
+    if (dto.role != null) {
+      u.role = dto.role;
+    }
+    if (dto.branchId != null) {
+      u.branchId = dto.branchId;
+    }
+    if (dto.active != null) {
+      u.active = dto.active;
+    }
+    const saved = await this.armsUsers.save(u);
+    return this.toPublicArmsUser(saved);
+  }
+
+  private toPublicArmsUser(u: ArmsUserEntity) {
+    return {
+      id: u.id,
+      loginId: u.loginId,
+      role: u.role,
+      branchId: u.branchId,
+      active: u.active,
+      createdAt: u.createdAt,
+    };
+  }
+
+  private async assertBranchExists(branchId: number): Promise<void> {
+    const exists = await this.branches.exist({ where: { id: branchId } });
+    if (!exists) {
+      throw new BadRequestException('Unknown branchId.');
+    }
   }
 }

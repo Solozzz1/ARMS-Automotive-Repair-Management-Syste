@@ -9,8 +9,9 @@ export function AuthSessionBar({ vm }: Props) {
     <section className="intake" aria-label="Authentication">
       <h2>Sign in</h2>
       <p className="hint">
-        Prefer JWT login against <code>POST /api/v1/auth/login</code>. Legacy API key + RBAC headers still work if{' '}
-        <code>VITE_ARMS_API_KEY</code> is set and you are not using a bearer token.
+        JWT session from sign-in is preferred. Legacy API key + RBAC headers apply only when{' '}
+        <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code>, <code>VITE_ARMS_API_KEY</code> is set,
+        and no bearer token is active.
       </p>
       {signedIn && vm.sessionUser && (
         <p className="hint">

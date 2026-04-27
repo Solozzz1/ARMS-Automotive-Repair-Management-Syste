@@ -1,14 +1,24 @@
+import { HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
 describe('AppController', () => {
   let appController: AppController;
+  const mockQuery = jest.fn();
 
   beforeEach(async () => {
+    mockQuery.mockResolvedValue([{ '1': 1 }]);
     const app: TestingModule = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService],
+      providers: [
+        AppService,
+        {
+          provide: getDataSourceToken(),
+          useValue: { query: mockQuery },
+        },
+      ],
     }).compile();
 
     appController = app.get<AppController>(AppController);
@@ -21,11 +31,28 @@ describe('AppController', () => {
   });
 
   describe('health', () => {
-    it('should return status payload', () => {
-      expect(appController.getHealth()).toEqual({
+    it('should return ok payload with database check', async () => {
+      await expect(appController.getHealth()).resolves.toEqual({
         status: 'ok',
         service: 'arms-api',
+        database: 'ok',
       });
+      expect(mockQuery).toHaveBeenCalledWith('SELECT 1');
+    });
+  });
+
+  describe('health/ready', () => {
+    it('does not set error status when database is healthy', async () => {
+      const res = { status: jest.fn() };
+      await appController.getHealthReady(res as never);
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('sets 503 when database check fails', async () => {
+      mockQuery.mockRejectedValueOnce(new Error('db unavailable'));
+      const res = { status: jest.fn() };
+      await appController.getHealthReady(res as never);
+      expect(res.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
     });
   });
 

@@ -1,5 +1,3 @@
-node -e "const c=require('crypto');const k=c.randomBytes(32).toString('base64url');console.log('Set ARMS_API_KEY and VITE_ARMS_API_KEY to:\n'+k)"
-
 MIDLANDS STATE UNIVERSITY
 
 

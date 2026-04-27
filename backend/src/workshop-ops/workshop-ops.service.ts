@@ -9,6 +9,8 @@ import { JobCardEntity } from '../job-cards/entities/job-card.entity';
 type DashboardQuery = {
   branchId?: number;
   auth: AuthContext;
+  /** Max job cards loaded for aggregation (clamped 50–1000, default 200). */
+  sampleLimit?: number;
 };
 
 @Injectable()
@@ -25,12 +27,13 @@ export class WorkshopOpsService {
       query.branchId,
       'master',
     );
+    const sampleLimit = Math.min(Math.max(query.sampleLimit ?? 200, 50), 1000);
     const where = effectiveBranch != null ? { branchId: effectiveBranch } : {};
     const rows = await this.jobCardRepository.find({
       where,
       relations: ['customer', 'vehicle', 'branch'],
       order: { id: 'DESC' },
-      take: 200,
+      take: sampleLimit,
     });
 
     const statusCounts = {
@@ -98,6 +101,11 @@ export class WorkshopOpsService {
 
     return {
       branchId: effectiveBranch ?? null,
+      meta: {
+        jobSampleLimit: sampleLimit,
+        jobRowsLoaded: rows.length,
+        activeQueueDisplayCap: 50,
+      },
       totals: {
         allCards: rows.length,
         activeCards: queue.length,

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { ArmsRole, AuthContext } from './auth-types';
 
 /** Org-wide visibility for master (customer/vehicle/job/inventory) vs finance dashboards. */
@@ -118,4 +118,86 @@ export function customerHasTouchpointAtBranch(
     return true;
   }
   return false;
+}
+
+/**
+ * Staff directory: `system_supervisor` may list all branches; branch `admin` is limited to home.
+ */
+export function resolveStaffUserListBranchFilter(
+  auth: AuthContext,
+  requestedBranchId: number | undefined,
+): number | undefined {
+  if (auth.role === 'system_supervisor') {
+    return requestedBranchId;
+  }
+  if (auth.role === 'admin') {
+    const home = homeBranchId(auth);
+    if (requestedBranchId != null && requestedBranchId !== home) {
+      throw new ForbiddenException(
+        'You may only list staff accounts for your home branch.',
+      );
+    }
+    return home;
+  }
+  throw new ForbiddenException();
+}
+
+/**
+ * Hides cross-branch rows from branch admins (404 instead of 403 to avoid id enumeration).
+ */
+export function assertStaffUserRowVisibleOrNotFound(
+  auth: AuthContext,
+  recordBranchId: number,
+): void {
+  if (auth.role === 'system_supervisor') {
+    return;
+  }
+  if (auth.role === 'admin') {
+    if (recordBranchId !== homeBranchId(auth)) {
+      throw new NotFoundException('User not found.');
+    }
+    return;
+  }
+  throw new ForbiddenException();
+}
+
+export function assertStaffUserCreateHomeBranch(
+  auth: AuthContext,
+  branchId: number,
+): void {
+  if (auth.role === 'system_supervisor') {
+    return;
+  }
+  if (auth.role === 'admin') {
+    if (branchId !== homeBranchId(auth)) {
+      throw new ForbiddenException(
+        'Admins may only create staff accounts in their home branch.',
+      );
+    }
+    return;
+  }
+  throw new ForbiddenException();
+}
+
+export function assertStaffUserPatchBranchAllowed(
+  auth: AuthContext,
+  dtoBranchId: number | undefined,
+  currentBranchId: number,
+): void {
+  if (auth.role === 'system_supervisor') {
+    return;
+  }
+  if (auth.role === 'admin') {
+    const home = homeBranchId(auth);
+    if (currentBranchId !== home) {
+      throw new NotFoundException('User not found.');
+    }
+    if (dtoBranchId != null && dtoBranchId !== home) {
+      throw new ForbiddenException(
+        'Admins may not assign staff accounts outside their home branch.',
+      );
+    }
+    return;
+  }
+  throw new ForbiddenException();
 }

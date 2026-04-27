@@ -1,13 +1,179 @@
 .arms-shell {
   margin: 0 auto;
-  max-width: 980px;
-  padding: 24px;
+  max-width: 1160px;
+  padding: 24px 24px 40px;
   text-align: left;
+}
+
+.hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(130deg, rgba(2, 26, 54, 0.86), rgba(0, 0, 0, 0.5)),
+    url('/croco-massive-investments-in-the-news.png') center/cover no-repeat;
+  min-height: 320px;
+  display: grid;
+  margin-bottom: 20px;
+}
+
+.hero-overlay {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.hero-logo {
+  width: 122px;
+  max-width: 35vw;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 6px;
+}
+
+.hero-kicker {
+  color: #eef6ff;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.hero h1 {
+  color: #fff;
+  margin: 0;
+  line-height: 1.06;
+  max-width: 19ch;
 }
 
 .subtitle {
   margin-top: 8px;
-  opacity: 0.85;
+  opacity: 0.95;
+  color: #edf2fa;
+  max-width: 72ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.hero-actions span {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.brand-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.brand-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.brand-card img {
+  width: 100%;
+  height: 156px;
+  object-fit: cover;
+}
+
+.brand-card div {
+  padding: 12px;
+}
+
+.brand-card h2 {
+  margin: 0 0 8px;
+}
+
+.brand-card p {
+  font-size: 15px;
+}
+
+.dealer-grid {
+  margin: 18px 0 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.dealer-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: linear-gradient(180deg, var(--bg), var(--code-bg));
+}
+
+.dealer-card h2 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+.dealer-card p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.trust-panel {
+  margin: 6px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  background: var(--bg);
+}
+
+.trust-copy {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trust-copy p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.quick-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.quick-facts span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--code-bg);
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text-h);
+}
+
+.quick-facts strong {
+  font-size: 14px;
+}
+
+.trust-panel img {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  object-fit: cover;
 }
 
 .dashboard-nav {
@@ -30,6 +196,29 @@
 .dashboard-nav button.active {
   border-color: var(--accent-border);
   background: var(--accent-bg);
+}
+
+.dashboard-hint {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+@media (max-width: 800px) {
+  .hero {
+    min-height: 280px;
+  }
+
+  .hero-overlay {
+    padding: 18px;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.7rem, 5vw, 2.4rem);
+  }
+
+  .trust-panel {
+    grid-template-columns: 1fr;
+  }
 }
 
 .status {
@@ -172,4 +361,86 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
   font-size: 14px;
+}
+
+.landing-topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.landing-signin {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.landing-signin:hover {
+  box-shadow: var(--shadow);
+}
+
+.intake .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.intake .data-table th,
+.intake .data-table td {
+  border: 1px solid var(--border);
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.intake .data-table th {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.branch-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.alerts-banner {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  font-size: 14px;
+}
+
+.alerts-banner strong {
+  color: #b45309;
+}
+
+.workshop-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.workshop-dashboard-grid h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.workshop-meta {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 8px;
 }
