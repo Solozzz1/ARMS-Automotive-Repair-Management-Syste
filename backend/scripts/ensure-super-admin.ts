@@ -8,34 +8,36 @@
  * from the monorepo root still opens the same SQLite file as Nest.
  *
  * If the database has no schema yet, pending migrations are applied automatically.
+ *
+ * Optional: `ARMS_SUPER_ADMIN_PASSWORD_RESET_EMAIL` sets `password_reset_email` on create;
+ * with `--force`, updates it when the variable is non-empty.
  */
 import 'reflect-metadata';
 import { config } from 'dotenv';
 import * as bcrypt from 'bcrypt';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { ArmsUserEntity } from '../src/auth-access/entities/arms-user.entity';
+import {
+  resolveBackendPackageRoot,
+  resolveSqlitePathForBackend,
+} from '../src/database/resolve-sqlite-path';
 
-/** Backend package root (parent of `scripts/`). */
-const backendRoot = join(__dirname, '..');
+const backendRoot = resolveBackendPackageRoot(__dirname);
 
-config({
-  path: [join(backendRoot, '.env'), join(backendRoot, '..', '.env')],
-});
+const envCandidates = [
+  join(backendRoot, '.env'),
+  join(backendRoot, '..', '.env'),
+];
+const envPath = envCandidates.find((p) => existsSync(p));
+config(envPath ? { path: envPath } : undefined);
 
 const force = process.argv.includes('--force');
 
-function isAbsolutePath(p: string): boolean {
-  return p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p) || p.startsWith('\\\\');
-}
-
 function resolveSqlitePath(): string {
-  const raw = process.env.SQLITE_PATH?.trim();
-  if (raw) {
-    return isAbsolutePath(raw) ? raw : join(backendRoot, raw);
-  }
   const env = (process.env.NODE_ENV ?? 'development').toLowerCase();
-  return join(backendRoot, `arms.${env}.sqlite`);
+  return resolveSqlitePathForBackend(process.env.SQLITE_PATH, env, backendRoot);
 }
 
 function parseBranchId(): number {
@@ -72,6 +74,9 @@ async function main(): Promise<void> {
       'Set ARMS_SUPER_ADMIN_PASSWORD in backend/.env (or env) — minimum 8 characters.',
     );
   }
+
+  const passwordResetEmail =
+    process.env.ARMS_SUPER_ADMIN_PASSWORD_RESET_EMAIL?.trim() || null;
 
   const branchId = parseBranchId();
   const location = resolveSqlitePath();
@@ -124,6 +129,9 @@ async function main(): Promise<void> {
       existing.role = 'system_supervisor';
       existing.branchId = branchId;
       existing.active = true;
+      if (passwordResetEmail !== null) {
+        existing.passwordResetEmail = passwordResetEmail;
+      }
       await repo.save(existing);
 
       console.log(
@@ -137,6 +145,7 @@ async function main(): Promise<void> {
           role: 'system_supervisor',
           branchId,
           active: true,
+          passwordResetEmail,
         }),
       );
 
