@@ -153,4 +153,234 @@ describe('Auth staff users admin (e2e)', () => {
       .set(adminB1)
       .expect(404);
   });
+
+  it('allows admin to hard-delete another staff user in home branch', async () => {
+    const admin = apiKeyAuth('admin', '1', 'e2e-admin-delete');
+    const loginId = `e2e-hard-delete-${Date.now()}`;
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(admin)
+      .send({
+        loginId,
+        password: 'e2e-pass-99',
+        role: 'technician',
+        branchId: 1,
+      })
+      .expect(201);
+    const id = created.body.id as number;
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/auth-access/admin/users/${id}`)
+      .set(admin)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/auth-access/admin/users/${id}`)
+      .set(admin)
+      .expect(404);
+  });
+
+  it('rejects branch admin creating or promoting elevated roles', async () => {
+    const admin = apiKeyAuth('admin', '1', 'e2e-admin-no-elevated');
+    const stamp = Date.now();
+    await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(admin)
+      .send({
+        loginId: `e2e-admin-cant-super-${stamp}`,
+        password: 'e2e-pass-99',
+        role: 'system_supervisor',
+        branchId: 1,
+      })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(admin)
+      .send({
+        loginId: `e2e-admin-cant-admin-${stamp}`,
+        password: 'e2e-pass-99',
+        role: 'admin',
+        branchId: 1,
+      })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(admin)
+      .send({
+        loginId: `e2e-admin-cant-fin-${stamp}`,
+        password: 'e2e-pass-99',
+        role: 'finance_approver',
+        branchId: 1,
+      })
+      .expect(403);
+
+    const superUser = apiKeyAuth('system_supervisor', '1', 'e2e-super-promo');
+    const techLogin = `e2e-tech-promo-${Date.now()}`;
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId: techLogin,
+        password: 'e2e-pass-99',
+        role: 'technician',
+        branchId: 1,
+      })
+      .expect(201);
+
+    const techId = created.body.id as number;
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${techId}`)
+      .set(admin)
+      .send({ role: 'system_supervisor' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${techId}`)
+      .set(admin)
+      .send({ role: 'admin' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${techId}`)
+      .set(admin)
+      .send({ role: 'finance_approver' })
+      .expect(403);
+  });
+
+  it('rejects branch admin mutating elevated staff rows except recovery email', async () => {
+    const superUser = apiKeyAuth(
+      'system_supervisor',
+      '1',
+      'e2e-super-row-guard',
+    );
+    const branchAdmin = apiKeyAuth('admin', '1', 'e2e-admin-elevated-patch');
+
+    const supLogin = `e2e-super-target-${Date.now()}`;
+    const supRow = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId: supLogin,
+        password: 'e2e-pass-99',
+        role: 'system_supervisor',
+        branchId: 1,
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${supRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ active: false })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${supRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ passwordResetEmail: 'recovery-super-e2e@example.com' })
+      .expect(200);
+
+    const adminLogin = `e2e-branch-admin-target-${Date.now()}`;
+    const adminRow = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId: adminLogin,
+        password: 'e2e-pass-99',
+        role: 'admin',
+        branchId: 1,
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${adminRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ password: 'e2e-new-pass-99999999' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${adminRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ passwordResetEmail: 'recovery-admin-e2e@example.com' })
+      .expect(200);
+
+    const finLogin = `e2e-finance-approver-${Date.now()}`;
+    const finRow = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId: finLogin,
+        password: 'e2e-pass-99',
+        role: 'finance_approver',
+        branchId: 1,
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${finRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ active: false })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/auth-access/admin/users/${finRow.body.id as number}`)
+      .set(branchAdmin)
+      .send({ passwordResetEmail: 'recovery-fin-e2e@example.com' })
+      .expect(200);
+  });
+
+  it('rejects branch admin deleting elevated staff in home branch', async () => {
+    const superUser = apiKeyAuth(
+      'system_supervisor',
+      '1',
+      'e2e-super-del-guard',
+    );
+    const adminLogin = `e2e-admin-del-target-${Date.now()}`;
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId: adminLogin,
+        password: 'e2e-pass-99',
+        role: 'admin',
+        branchId: 1,
+      })
+      .expect(201);
+
+    const branchAdmin = apiKeyAuth('admin', '1', 'e2e-admin-cant-del-elevated');
+    await request(app.getHttpServer())
+      .delete(`/api/v1/auth-access/admin/users/${created.body.id as number}`)
+      .set(branchAdmin)
+      .expect(403);
+  });
+
+  it('rejects deleting your own staff record', async () => {
+    const superUser = apiKeyAuth(
+      'system_supervisor',
+      '1',
+      'e2e-super-no-self-del',
+    );
+    const loginId = `e2e-admin-self-del-${Date.now()}`;
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/auth-access/admin/users')
+      .set(superUser)
+      .send({
+        loginId,
+        password: 'e2e-pass-99',
+        role: 'admin',
+        branchId: 1,
+      })
+      .expect(201);
+
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ loginId, password: 'e2e-pass-99' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/auth-access/admin/users/${created.body.id as number}`)
+      .set('Authorization', `Bearer ${loginRes.body.access_token as string}`)
+      .expect(400);
+  });
 });

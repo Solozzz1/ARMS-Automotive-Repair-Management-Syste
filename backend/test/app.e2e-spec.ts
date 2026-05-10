@@ -110,6 +110,46 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  it('/auth/change-password (POST) updates password for any authenticated role', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'e2e-user', password: 'e2e-pass' })
+      .expect(200);
+    const token = login.body.access_token as string;
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'wrong', newPassword: 'new-pass-99' })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'e2e-pass', newPassword: 'e2e-pass-renewed' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'e2e-user', password: 'e2e-pass' })
+      .expect(401);
+
+    const login2 = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'e2e-user', password: 'e2e-pass-renewed' })
+      .expect(200);
+    expect(login2.body.access_token).toBeDefined();
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${login2.body.access_token as string}`)
+      .send({
+        currentPassword: 'e2e-pass-renewed',
+        newPassword: 'e2e-pass',
+      })
+      .expect(200);
+  });
+
   it('/auth-access/admin/audit-check (GET) should enforce role policy', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/auth-access/admin/audit-check')

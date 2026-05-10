@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,30 +11,43 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { Repository } from 'typeorm';
+import { createHash, randomBytes } from 'node:crypto';
+import { IsNull, Repository } from 'typeorm';
 import { BranchEntity } from '../customer-vehicle/entities/branch.entity';
 import { parseBooleanFlag } from '../logging/logging.config';
 import {
+  assertBranchAdminMayPatchElevatedStaffRow,
   assertStaffUserCreateHomeBranch,
   assertStaffUserPatchBranchAllowed,
+  assertStaffUserRoleAssignmentAllowed,
+  assertStaffUserRoleChangeAllowed,
   assertStaffUserRowVisibleOrNotFound,
+  isElevatedStaffRole,
   resolveStaffUserListBranchFilter,
 } from './branch-scope.policy';
 import { ArmsJwtAccessClaims, AuthContext, isArmsRole } from './auth-types';
 import { CreateArmsUserDto } from './dto/create-arms-user.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateArmsUserDto } from './dto/update-arms-user.dto';
+import { ArmsPasswordResetTokenEntity } from './entities/arms-password-reset-token.entity';
 import { ArmsUserEntity } from './entities/arms-user.entity';
 import { jwtExpiryToSeconds } from './jwt-expiry';
+import { MailService } from './mail.service';
 import { assertPrivilegedMfaIfEnforced } from './mfa-policy';
 
 @Injectable()
 export class AuthAccessService {
+  private readonly log = new Logger(AuthAccessService.name);
+
   constructor(
     private readonly configService: ConfigService,
     private readonly jwtService: JwtService,
+    private readonly mailService: MailService,
     @InjectRepository(ArmsUserEntity)
     private readonly armsUsers: Repository<ArmsUserEntity>,
+    @InjectRepository(ArmsPasswordResetTokenEntity)
+    private readonly resetTokens: Repository<ArmsPasswordResetTokenEntity>,
     @InjectRepository(BranchEntity)
     private readonly branches: Repository<BranchEntity>,
   ) {}
@@ -68,6 +83,118 @@ export class AuthAccessService {
         branchId: String(user.branchId),
       },
     };
+  }
+
+  async changeOwnPassword(auth: AuthContext, dto: ChangePasswordDto) {
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        'New password must differ from the current password.',
+      );
+    }
+    const user = await this.armsUsers.findOne({
+      where: { loginId: auth.userId },
+    });
+    if (!user?.active) {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+    const match = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!match) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    user.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.armsUsers.save(user);
+    return { ok: true as const };
+  }
+
+  async requestPasswordResetByLoginId(loginId: string): Promise<{
+    message: string;
+  }> {
+    const message =
+      'If this login has a recovery email on file, a reset link was sent.';
+    const user = await this.armsUsers.findOne({
+      where: { loginId: loginId.trim() },
+    });
+    if (!user?.active || !user.passwordResetEmail?.trim()) {
+      return { message };
+    }
+    if (!this.mailService.isConfigured()) {
+      this.log.warn(
+        'Password reset requested but ARMS_SMTP_HOST is not set; email not sent.',
+      );
+      return { message };
+    }
+    try {
+      await this.issuePasswordResetTokenAndSend(user);
+    } catch (err) {
+      this.log.error('Password reset email failed', err);
+    }
+    return { message };
+  }
+
+  async completePasswordResetWithToken(
+    rawToken: string,
+    newPassword: string,
+  ): Promise<{ ok: true }> {
+    const tokenHash = this.sha256Hex(rawToken.trim());
+    const row = await this.resetTokens.findOne({
+      where: { tokenHash, usedAt: IsNull() },
+    });
+    if (!row) {
+      throw new BadRequestException('Invalid or expired reset link.');
+    }
+    if (new Date(row.expiresAt).getTime() < Date.now()) {
+      throw new BadRequestException('Invalid or expired reset link.');
+    }
+    const user = await this.armsUsers.findOne({ where: { id: row.userId } });
+    if (!user?.active) {
+      throw new BadRequestException('Invalid or expired reset link.');
+    }
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.armsUsers.save(user);
+    await this.resetTokens.delete({ userId: user.id });
+    return { ok: true };
+  }
+
+  async adminSendPasswordResetEmail(auth: AuthContext, id: number) {
+    const u = await this.armsUsers.findOne({ where: { id } });
+    if (!u) {
+      throw new NotFoundException('User not found.');
+    }
+    assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
+    if (!u.passwordResetEmail?.trim()) {
+      throw new BadRequestException(
+        'User has no recovery email. Set one on the account or use set-temp-password.',
+      );
+    }
+    if (!this.mailService.isConfigured()) {
+      throw new BadRequestException(
+        'Outbound email is not configured. Set ARMS_SMTP_HOST and related variables in .env.',
+      );
+    }
+    await this.issuePasswordResetTokenAndSend(u);
+    return { ok: true as const };
+  }
+
+  async adminSetTempPassword(
+    auth: AuthContext,
+    id: number,
+    plainPassword?: string,
+  ) {
+    const u = await this.armsUsers.findOne({ where: { id } });
+    if (!u) {
+      throw new NotFoundException('User not found.');
+    }
+    assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
+    const pw = (plainPassword?.trim() || this.defaultTempPassword()).trim();
+    if (pw.length < 8) {
+      throw new BadRequestException(
+        'Temporary password must be at least 8 characters.',
+      );
+    }
+    u.passwordHash = await bcrypt.hash(pw, 10);
+    await this.armsUsers.save(u);
+    await this.resetTokens.delete({ userId: u.id });
+    return { ok: true as const };
   }
 
   async resolveRequestContext(
@@ -181,6 +308,7 @@ export class AuthAccessService {
   async createArmsUser(auth: AuthContext, dto: CreateArmsUserDto) {
     await this.assertBranchExists(dto.branchId);
     assertStaffUserCreateHomeBranch(auth, dto.branchId);
+    assertStaffUserRoleAssignmentAllowed(auth, dto.role);
     const existing = await this.armsUsers.findOne({
       where: { loginId: dto.loginId },
     });
@@ -195,6 +323,7 @@ export class AuthAccessService {
         role: dto.role,
         branchId: dto.branchId,
         active: dto.active ?? true,
+        passwordResetEmail: dto.passwordResetEmail?.trim() || null,
       }),
     );
     return this.toPublicArmsUser(saved);
@@ -205,7 +334,8 @@ export class AuthAccessService {
       dto.password != null ||
       dto.role != null ||
       dto.branchId != null ||
-      dto.active != null;
+      dto.active != null ||
+      dto.passwordResetEmail !== undefined;
     if (!hasChange) {
       throw new BadRequestException('No fields to update.');
     }
@@ -215,6 +345,10 @@ export class AuthAccessService {
     }
     assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
     assertStaffUserPatchBranchAllowed(auth, dto.branchId, u.branchId);
+    assertBranchAdminMayPatchElevatedStaffRow(auth, u.role, dto);
+    if (dto.role != null) {
+      assertStaffUserRoleChangeAllowed(auth, u.role, dto.role);
+    }
     if (dto.branchId != null) {
       await this.assertBranchExists(dto.branchId);
     }
@@ -230,8 +364,39 @@ export class AuthAccessService {
     if (dto.active != null) {
       u.active = dto.active;
     }
+    if (dto.passwordResetEmail !== undefined) {
+      u.passwordResetEmail = dto.passwordResetEmail;
+    }
     const saved = await this.armsUsers.save(u);
     return this.toPublicArmsUser(saved);
+  }
+
+  async deleteArmsUser(auth: AuthContext, id: number) {
+    const u = await this.armsUsers.findOne({ where: { id } });
+    if (!u) {
+      throw new NotFoundException('User not found.');
+    }
+    assertStaffUserRowVisibleOrNotFound(auth, u.branchId);
+    if (u.loginId === auth.userId) {
+      throw new BadRequestException('You cannot delete your own account.');
+    }
+    if (auth.role === 'admin' && isElevatedStaffRole(u.role)) {
+      throw new ForbiddenException(
+        'Branch admins may not delete elevated staff accounts.',
+      );
+    }
+    if (u.role === 'system_supervisor') {
+      const supCount = await this.armsUsers.count({
+        where: { role: 'system_supervisor' },
+      });
+      if (supCount <= 1) {
+        throw new BadRequestException(
+          'Cannot delete the only system supervisor account.',
+        );
+      }
+    }
+    await this.armsUsers.remove(u);
+    return { id: u.id, loginId: u.loginId, deleted: true as const };
   }
 
   private toPublicArmsUser(u: ArmsUserEntity) {
@@ -241,8 +406,65 @@ export class AuthAccessService {
       role: u.role,
       branchId: u.branchId,
       active: u.active,
+      passwordResetEmail: u.passwordResetEmail,
       createdAt: u.createdAt,
     };
+  }
+
+  private defaultTempPassword(): string {
+    const p = this.configService
+      .get<string>('ARMS_DEFAULT_TEMP_PASSWORD')
+      ?.trim();
+    if (p && p.length >= 8) {
+      return p;
+    }
+    return 'Drsolozzz@2026';
+  }
+
+  private sha256Hex(value: string): string {
+    return createHash('sha256').update(value, 'utf8').digest('hex');
+  }
+
+  private resetTokenTtlMs(): number {
+    const mins = parseInt(
+      this.configService.get<string>('ARMS_PASSWORD_RESET_TOKEN_TTL_MINUTES') ??
+        '60',
+      10,
+    );
+    const m = Number.isFinite(mins) ? mins : 60;
+    return Math.max(5, Math.min(24 * 60, m)) * 60_000;
+  }
+
+  private publicAppBaseUrl(): string {
+    const raw =
+      this.configService.get<string>('ARMS_PUBLIC_APP_URL')?.trim() ||
+      'http://localhost:5173';
+    return raw.replace(/\/$/, '');
+  }
+
+  private async issuePasswordResetTokenAndSend(user: ArmsUserEntity) {
+    const email = user.passwordResetEmail?.trim();
+    if (!email) {
+      throw new BadRequestException('User has no recovery email.');
+    }
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = this.sha256Hex(rawToken);
+    const expiresAt = new Date(Date.now() + this.resetTokenTtlMs());
+    await this.resetTokens
+      .createQueryBuilder()
+      .delete()
+      .where('user_id = :uid AND used_at IS NULL', { uid: user.id })
+      .execute();
+    await this.resetTokens.save(
+      this.resetTokens.create({
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+        usedAt: null,
+      }),
+    );
+    const resetUrl = `${this.publicAppBaseUrl()}/#/reset-password?token=${encodeURIComponent(rawToken)}`;
+    await this.mailService.sendPasswordResetEmail(email, resetUrl);
   }
 
   private async assertBranchExists(branchId: number): Promise<void> {

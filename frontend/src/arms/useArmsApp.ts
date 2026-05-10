@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ARMS_TOKEN_KEY, getApiBaseUrl } from './constants'
+import { loginArms } from './authApi'
 import {
   decodeJwtSession,
   readInitialAccessToken,
@@ -92,16 +93,7 @@ function useArmsAppState() {
       setAuthErr(null)
       setAuthBusy(true)
       try {
-        const res = await armsFetch(`${base}/api/v1/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ loginId, password }),
-        })
-        if (!res.ok) throw new Error((await res.text()) || String(res.status))
-        const data = (await res.json()) as {
-          access_token: string
-          user: { userId: string; role: string; branchId: string }
-        }
+        const data = await loginArms(loginId, password)
         persistAccessToken(data.access_token)
       } catch (e) {
         setAuthErr(e instanceof Error ? e.message : 'Login failed')
@@ -110,7 +102,7 @@ function useArmsAppState() {
         setAuthBusy(false)
       }
     },
-    [base, persistAccessToken],
+    [persistAccessToken],
   )
 
   const logout = useCallback(() => {

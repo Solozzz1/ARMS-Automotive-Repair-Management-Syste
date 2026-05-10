@@ -1,85 +1,64 @@
-MIDLANDS STATE UNIVERSITY
-
-
-By
-GAMUCHIRAI CHIRENDA(R226571J)
-Project
-Submitted in partial fulfilment of the requirements for the degree of Bachelor of Commerce Honours Degree in Information Systems Department of Information and Marketing Sciences
-in the
-Faculty of Business Sciences at the
-Midlands State University Gweru
-Supervisor: 
 CHAPTER 1: INTRODUCTION
 1.1 Introduction
-This chapter introduces the Automotive Repair Management System (ARMS) project designed for use by CROCO Motors, a multi-franchised automotive dealership operating in Zimbabwe. The chapter presents the study background, comprising organisational context and the problem under investigation. It states the aim and objectives of the project, outlines the research instruments and methodologies to be employed, and explains the rationale for undertaking the study. A summary of the main issues addressed in the chapter concludes the discussion.
+It is in this chapter where I’m introducing the Automotive Repair Management System (ARMS) project that I have designed to be used by CROCO Motors, a multi-franchised automotive dealership that functions in Zimbabwe. The chapter presents the study background, which comprises organizational context, and the problem under investigation. It also gives the aim and objectives of the project, outlines the research instruments and methodologies that will be used and reasons why the study should be done. In the end, a summary of major issues dealt with in the chapter is presented.
 
-Information systems integration in automotive service operations has become increasingly important for improving efficiency, reducing operational costs, and raising customer satisfaction (Laudon and Laudon, 2021). In this respect, the ARMS project aims to address inefficiencies at CROCO Motors through the application of contemporary enterprise systems principles.
+Information systems integration in the operations of automotive services has been more important in increasing efficiency, cutting operational expenses, and heightening customer satisfaction (Laudon and Laudon, 2020). In this respect, the ARMS project will aim at resolving the inefficiencies in CROCO Motors through the application of current enterprise system principles.
 
 1.2 Background of the Study
-1.2.1 Industry and organisational context
-CROCO Motors is a major participant in the automotive industry in Zimbabwe, with franchises including Toyota, Suzuki, Isuzu, and UD Trucks in principal cities such as Harare, Bulawayo, and Mutare. The company offers services including vehicle sales, maintenance, and repair to individual and corporate customers. CROCO Motors has established a strong reputation for manufacturer-approved quality services. Nonetheless, organisational growth and expansion have created significant operational challenges. The firm currently experiences system fragmentation and, in several instances, manual processes across branches and franchises.
+There is an introduction of a background of the organization.
+CROCO Motors is a giant in the automotive industry in Zimbabwe with various franchises including Toyota, Suzuki, Isuzu, and UD Trucks in the principal cities of the country like Harare, Bulawayo and Mutare. The company offers numerous services such as the sale of vehicles, maintenance, and repair of the vehicle to individual and corporate customers. CROCO Motors has established a good reputation over the years with regard to providing quality services that are manufacturer approved. Nonetheless, organizational growth and expansion has created some serious operational difficulties. The firm is currently working with system fragmentation and in some instances, the manual processes within its various branches and franchises.
 
-This fragmentation produces information silos, which obstruct data sharing and integration among departments and locations. Davenport (2018) explains that information silos reduce organisational agility and impede data-driven decision-making. The result is inefficiencies such as slow service delivery, poor coordination with inventory, and inconsistent customer experiences, as observed at CROCO Motors. The absence of a centralised system also affects critical business processes such as warranty claims processing, where incomplete or inaccurate records can lead to claim rejection. The contemporary automotive services environment increasingly relies on integrated management systems to support operations and service quality (Heizer, Render and Munson, 2017).
+This kind of fragmentation results in information silos, which obstruct the sharing and integration of data among the departments and locations. Davenport (2018) explains that information silos lower the agility of organization and impede data-driven decision-making. This brings about inefficiencies like slow service delivery, lack of coordination with the inventory and lack of consistency in customer experiences as seen in the case of CROCO Motors. Also, absence of centralized system influences vital business processes including warranty claims processing where complete or inaccurate records can result in the rejection of the claim. The contemporary automotive services environment is more based on integrated management system to facilitate operations and enhance service quality (Heizer, Render and Munson, 2017).
 
-1.2.2 Organisational Structure
-CROCO Motors employs a hierarchical organisational structure. The head office provides strategic direction and control, while branch operations are managed locally. Branches include:
-- Sales Department
-- Service Department
-- Parts Department
-- Administration Department
-The service department is the focus of this study and comprises service managers, service advisors, technicians, and support staff. The sequencing of these roles supports efficient service delivery; however, existing systems provide insufficient support for smooth interaction and communication.
+1.2.2 Organizational Structure
+CROCO Motors is based on a hierarchical organization structure. The head office offers strategic guidance and control whereas operations at the branches are handled locally. The branches have departments like:
+	Sales Department
+	Service Department
+	Parts Department
+	Administration Department
+The service department involves the center of this study and comprises of service managers, service advisors, technicians as well as support staff. The sequencing of these positions is needed to ensure efficient service delivery, but the existing systems lack sufficient facilitation to ensure a smooth interaction and communication.
 
  
-Figure 1.1: CROCO Motors organisational structure
+Figure 1.1: Crocco Motors organizational structure
 1.2.3 Vision
-To be the most preferred automotive service provider in Zimbabwe, offering customers outstanding experiences through operational excellence and technology.
+To be the most preferred automotive service provider in Zimbabwe, which offers customers outstanding customer experiences by excellence in operation and technology.
 
 1.2.4 Mission Statement
-To deliver quality, reliable, and efficient automotive repair services across franchise brands, to ensure customer satisfaction, and to build long-term client relationships through consistent service quality.
+To deliver quality, reliable, and efficient automotive repair services to all the franchise brands and ensure customer satisfaction and development of a long-term relationship with the clients by offering them quality services.
 1.3 Problem Definition
-Although CROCO Motors holds a leading market position, operational difficulties continue to affect efficiency, customer satisfaction, and profitability. First, the company employs disparate systems and manual paperwork at its branches, producing discontinuous data. This fragmentation limits the ability to deliver uniform, seamless services across sites. Laudon and Laudon (2021) note that integrated information systems are central to improved coordination and operational efficiency. Second, the path from vehicle check-in to repair completion is burdened with administrative steps, causing delays. Service managers lack real-time visibility of workshop status, mechanic availability, and job progress. Third, inventory control is uneven in the absence of a central system; spare parts may be unavailable at one location while stock exists at another, leading to avoidable waiting time and cost. According to Chopra and Meindl (2019), supply chain visibility is essential for reducing such inefficiencies. Fourth, maintaining accurate records for warranty-related services is challenging; paper-based processes increase errors and lost claims, with adverse revenue effects. The current environment also lacks modern reporting and analytics, so leadership cannot readily obtain insights on recurring faults, service responsiveness, or parts usage, which constrains strategic decision-making. Finally, corporate fleet clients require consolidated billing and service reporting; fragmented systems complicate meeting these expectations and may affect client retention.
+Although CROCO Motors is the market leader, it is still experiencing a bunch of hiccups in operations which have compromised efficiency, customer satisfaction, and profits. To begin with, the company applies different systems and manual paperwork at its branches and this is generating discontinuous data. This fragmentation implies that they are unable to provide uniform and smooth services at various sites. Laudon and Laudon (2020) point out that the key to enhanced coordination and efficiency in the operation lies in integrated info systems. Second, the process of vehicle check-in to the completion of repair is clogged with administration procedures which leads to delays. Service managers do not have real-time access to workshop status, availability of mechanic, and progress of the service. Third, the inventory control is patchy as there is no central system. There could be a shortage of spare parts at one store, and this could happen at a different store resulting in unwarranted waiting time and costs. According to Chopra and Meindl (2019), supply chain visibility is essential in reducing inefficiencies. Worst still, the company finds it difficult to maintain the right records about the services provided on warranty claim. Paperwork translates to increased mistakes and loss of claims, and that is damaging to revenue. The existing platform does not offer modern reporting and analytics either, and thus the leadership is not able to extract insights on recurring faults, service responsiveness, or use of parts, they are deprived of strategic decisions. Lastly, CROCO is a client of corporate fleet that requires consolidated billing and service report. The fragmented system will make it difficult to meet those expectations, which can negatively affect retaining clients.
 
 1.4 Aim  
-The purpose of the project is to develop a web-based Automotive Repair Management System that integrates customer information, workshop operations, inventory management, and executive analytics on a single platform for CROCO Motors.
+The purpose of the project is to develop a web-based Automotive Repair Management System that would bring the customer information, workshop, inventory management, and executive analytics together in the single platform in the case of CROCO Motors.
 
 1.5 Objectives  
-1.	To develop a module that enables users to register, update, and retrieve customer and vehicle records with real-time, cross-branch access to service history.  
-2.	To develop a digital job card module with a live dashboard for job assignment, status monitoring, and workshop bay utilisation to improve work efficiency.  
-3.	To develop an inventory module to monitor spare parts in real time, provide low-stock alerts, and facilitate stock requests and transfers between locations.  
-4.	To develop a module that produces automated invoices and standardised digital warranty documentation to support record-keeping and claim processing.  
-5.	To create a dashboard that displays real-time KPIs—such as repair cycle time, bay utilisation, and parts usage—with interactive reports and visual analytics.
+1.	To develop a module that will enable users to register, update and retrieve customer and vehicle records with real time cross-branch accessibility to service history.  
+2.	To develop a digital job card module with live dashboard job assignment, status monitoring and monitoring workshops bay to enhance efficiency of work.  
+3.	To develop an inventory module to monitor spare parts real time, provide low stock notices, and facilitate requests of stock in one location to another.  
+4.	To develop a module that will produce automated invoices and standardized digital warranty documentation that will be used in the proper record-keeping and claim processing.  
+5.	To create a dashboard that will show real-time KPIs, such as time spent in the repair, utilization of a bay, and parts usage with interactive reports and visual analytics.
 
 1.6 Instruments and Methods  
-Agile software development is adopted, emphasising iterative development, stakeholder collaboration, and flexibility, which suit the dynamic nature of this project (Beck et al., 2001).  
-Data collection methods:
-- Interviews: meetings with service managers and executives to elicit processes and strategy.
-- Questionnaires: distributed to technicians and parts staff to capture technical critique and requirements.
-- Surveys: broader input from employees at different branches.
-- Observation: monitoring of service processes to identify bottlenecks.
-- Document analysis: review of existing job cards, records, and warranty documentation.
+I will apply agile software development that emphasizes iterative development, stakeholder working, and flexibility, which best suits the dynamism of this project (Beck et al., 2001).  
+Data Collection Methods: 
+	Interviews: Find the meetings with service managers and executives to get deep into processes and strategy.  
+	Questionnaires: email to technicians and parts staff tech-critique and needs.  
+	Surveys: Get wider input of the employees at different branches.  
+	Observation: Monitor service processes to identify the bottlenecks.  
+	Document Analysis: Check the old job cards and records, and warranty documentation.  
+All these methods enhance triangulation, which enhances reliability and validity (Saunders, Lewis and Thornhill, 2019).
 
-These methods support triangulation, which strengthens reliability and validity (Saunders, Lewis and Thornhill, 2019).
+The reason is that the system's design will eliminate a number of employees who are presently performing their tasks manually. 
 
-1.7 Justification and Rationale
-The proposed system is justified on operational, financial, and strategic grounds. Automation of repetitive data capture and workflow steps reduces manual administrative load and allows staff to focus on customer service, technical work, and exception handling rather than on duplicative paperwork. The expected effects include:
-- Reduced vehicle turnaround time through improved workflow.
-- More disciplined inventory control and fewer delays from stock-outs.
-- Improved warranty documentation and record consistency.
-- Smoother consolidated billing and reporting for corporate fleet clients.
-- Timely information to support management decision-making.
-
-Enterprise systems improve organisational performance by integrating processes and enabling data-driven decisions (Davenport, 2018). A tailored solution aligns with the multi-franchise, multi-branch structure of CROCO Motors and supports digital transformation, which is increasingly important for competitiveness in the automotive sector (Westerman et al., 2014).
+Justification and Rationale 1.7   
+The rationale behind this is that the design of the system will remove several staff members who are currently undertaking their duties manually.  
+The reason why we need Automotive Repair Management System? Since it will intensify our game in terms of efficiency and service delivery. What to expect:  
+	Reduced turnaround of vehicles due to an improved workflow.  
+	More focused inventories, decapitating stock-delay.  
+	Improved warranty paperwork.  
+	Billed smoothing on corporate clients.  
+	Live information that helps to keep decision-makers on track. 
+Enterprise systems are known to bring the performance of organizations up by integrating processes and motivating data-driven decision s (Davenport, 2018). This system will be tailor-made to fit the multi-franchise, multi-branch operation of CROCO, which fits well with their processes and strategic objectives. Also, it drives digital transformation that is becoming more and more critical to remain competitive in the auto industry (Westerman et al., 2014).
 
 1.8 Conclusion  
-This chapter introduced the Automotive Repair Management System proposed for CROCO Motors. The organisational background was described, and key operational issues were identified: fragmented systems, cumbersome workflows, weak inventory integration, and limited analytics. The aim and objectives provide a clear roadmap. Methodologies, data collection instruments, and the business case for the system were outlined. Chapter 2 addresses the planning phase, including feasibility, risk assessment, stakeholder analysis, and the project work plan.
-
- 
-References (Harvard Style)
-Beck, K. et al. (2001) Manifesto for Agile Software Development. Available at: https://agilemanifesto.org
-Chopra, S. and Meindl, P. (2019) Supply Chain Management: Strategy, Planning, and Operation. 7th edn. Pearson.
-Davenport, T.H. (2018) Process Innovation: Reengineering Work through Information Technology. Harvard Business School Press.
-Heizer, J., Render, B. and Munson, C. (2017) Operations Management. 12th edn. Pearson.
-Laudon, K.C. and Laudon, J.P. (2021) Management Information Systems: Managing the Digital Firm. 16th edn. Harlow: Pearson.
-Saunders, M., Lewis, P. and Thornhill, A. (2019) Research Methods for Business Students. 8th edn. Pearson.
-Westerman, G., Bonnet, D. and McAfee, A. (2014) Leading Digital: Turning Technology into Business Transformation. Harvard Business Review Press.
-
+This chapter provided a review of the Automotive Repair Management System that was to be implemented at CROCO Motors. We described the background of the company and identified the most important issues of the company operations such as disintegrated systems, cumbersome workflows, ineffective inventory management, and limited analytics. The purpose and goals of the project are well defined and they put a roadmap on the way. I have also explained the selected methodologies, data collection tools and the good business case of the system. The second chapter will venture into the planning stage which involves the following; feasibility, risk assessment, stakeholder analysis, and project work plan.

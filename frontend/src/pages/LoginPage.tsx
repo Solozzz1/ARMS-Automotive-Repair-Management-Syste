@@ -39,7 +39,7 @@ export default function LoginPage() {
           <h1>Sign in to ARMS</h1>
           <p className="subtitle">
             Use your assigned login id and password. After sign-in you will be taken to the dashboard
-            for your role.
+            for your role, where you can change your password from the authentication panel.
           </p>
         </div>
       </header>
@@ -50,7 +50,9 @@ export default function LoginPage() {
           Authenticates against <code>POST /api/v1/auth/login</code>. For local API-key development
           only, set <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code> and{' '}
           <code>VITE_ARMS_API_KEY</code>, then open the dashboard directly (not recommended for
-          production).
+          production). If you see a network error, confirm backend is running and{' '}
+          <code>VITE_API_BASE_URL</code> or <code>VITE_DEV_PROXY_TARGET</code> matches the active API
+          port.
         </p>
         <form onSubmit={(e) => void onSubmit(e)}>
           <fieldset>
@@ -81,6 +83,9 @@ export default function LoginPage() {
                 {busy ? 'Signing in…' : 'Sign in'}
               </button>
             </div>
+            <p className="hint">
+              <Link to="/forgot-password">Forgot password?</Link>
+            </p>
           </fieldset>
         </form>
         {err && (

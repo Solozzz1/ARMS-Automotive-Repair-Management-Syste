@@ -26,6 +26,15 @@ export class ArmsUserEntity {
   @Column({ type: 'boolean', default: true })
   active!: boolean;
 
+  /** Optional email for password-reset links (staff self-service). */
+  @Column({
+    name: 'password_reset_email',
+    type: 'varchar',
+    length: 160,
+    nullable: true,
+  })
+  passwordResetEmail!: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 }

@@ -5,7 +5,8 @@
   "scripts": {
     "ci:all": "npm ci --prefix backend && npm ci --prefix frontend",
     "bootstrap": "node scripts/bootstrap-dev.mjs",
-    "ensure-super-admin": "npm run ensure-super-admin --prefix backend",
+    "ensure-super-admin": "npm run ensure-super-admin --prefix backend --",
+    "ensure-branch-admin": "npm run ensure-branch-admin --prefix backend --",
     "dev:backend": "npm run start:dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev": "concurrently -n api,web -c blue,green \"npm run start:dev --prefix backend\" \"npm run dev --prefix frontend\"",

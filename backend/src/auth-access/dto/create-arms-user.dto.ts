@@ -1,5 +1,7 @@
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -31,4 +33,14 @@ export class CreateArmsUserDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** Optional recovery email for password-reset links. */
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === '' || value === null || value === undefined
+      ? undefined
+      : String(value).trim(),
+  )
+  @IsEmail()
+  passwordResetEmail?: string;
 }

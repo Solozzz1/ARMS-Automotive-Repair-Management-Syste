@@ -49,11 +49,12 @@ Then sign in at the SPA and use **Staff accounts** to add users for each role.
 npm run dev
 ```
 
-This runs Nest watch on `PORT` (default **3000**) and Vite on **5173**, with the SPA proxying `/api` to the backend.
+This runs Nest on `PORT` (default **3000**) and Vite on **5173**, with the SPA proxying `/api` to the backend.
 
 **Or two terminals**
 
 - API: `cd backend && npm run start:dev`
+- API (watch mode if your machine supports it): `cd backend && npm run dev:watch`
 - SPA: `cd frontend && npm run dev`
 
 URLs: API `http://localhost:3000` (`GET /api/v1/health`, readiness `GET /api/v1/health/ready`). App `http://localhost:5173`.
@@ -89,7 +90,13 @@ npm run test:e2e:dashboard
 
 - **Vite uses port 5174 (or another):** allow that origin in backend `CORS_ORIGIN` (comma-separated, no spaces). The templates include `http://localhost:5173,http://localhost:5174`.
 - **API not reachable from the browser:** confirm `npm run dev` shows Nest listening; if the API is not on port 3000, set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to the logged URL.
+- **Login page shows `Failed to fetch`:** this is a network/connectivity error (not invalid password). Ensure backend is running and `VITE_API_BASE_URL` or Vite proxy target points to the active backend port.
 - **Database errors on startup:** from `backend/`, run `npm run migration:run` after pulling new migrations.
+
+## Authentication UX notes
+
+- Staff sign in is via `POST /api/v1/auth/login` from the SPA login page.
+- There is currently **no public self-signup page** in the SPA; staff accounts are provisioned by admin roles through `POST /api/v1/auth-access/admin/users`.
 
 ## Documentation
 

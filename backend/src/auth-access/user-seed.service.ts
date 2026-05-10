@@ -57,6 +57,12 @@ export class UserSeedService implements OnModuleInit {
     const existing = await this.users.findOne({ where: { loginId } });
     if (existing) return;
 
+    const recoveryRaw = this.config
+      .get<string>('ARMS_SEED_DEV_PASSWORD_RESET_EMAIL')
+      ?.trim();
+    const passwordResetEmail =
+      recoveryRaw && recoveryRaw.includes('@') ? recoveryRaw : null;
+
     const passwordHash = await bcrypt.hash(password, 10);
     await this.users.save(
       this.users.create({
@@ -65,6 +71,7 @@ export class UserSeedService implements OnModuleInit {
         role: roleRaw,
         branchId,
         active: true,
+        passwordResetEmail,
       }),
     );
     this.logger.log(

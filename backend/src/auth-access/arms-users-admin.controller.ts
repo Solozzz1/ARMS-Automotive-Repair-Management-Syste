@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -15,6 +16,7 @@ import {
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
 import { AuthAccessService } from './auth-access.service';
 import { CreateArmsUserDto } from './dto/create-arms-user.dto';
+import { SetTempPasswordDto } from './dto/set-temp-password.dto';
 import { UpdateArmsUserDto } from './dto/update-arms-user.dto';
 import type { RequestWithAuth } from './request-with-auth';
 import { Roles } from './roles.decorator';
@@ -70,6 +72,52 @@ export class ArmsUsersAdminController {
     return created;
   }
 
+  @Post(':id/set-temp-password')
+  @Roles('admin', 'system_supervisor')
+  @HttpCode(HttpStatus.OK)
+  async setTempPassword(
+    @Req() request: RequestWithAuth,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetTempPasswordDto,
+  ) {
+    const auth = request.authContext!;
+    const result = await this.authAccessService.adminSetTempPassword(
+      auth,
+      id,
+      dto.password,
+    );
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'arms_user_temp_password_set',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `auth-access/admin/users/${id}`,
+      details: JSON.stringify({ usedEnvDefault: dto.password == null }),
+    });
+    return result;
+  }
+
+  @Post(':id/send-password-reset')
+  @Roles('admin', 'system_supervisor')
+  @HttpCode(HttpStatus.OK)
+  async sendPasswordReset(
+    @Req() request: RequestWithAuth,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const auth = request.authContext!;
+    const result = await this.authAccessService.adminSendPasswordResetEmail(
+      auth,
+      id,
+    );
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'arms_user_password_reset_email_sent',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `auth-access/admin/users/${id}`,
+      details: JSON.stringify({}),
+    });
+    return result;
+  }
+
   @Patch(':id')
   @Roles('admin', 'system_supervisor')
   async update(
@@ -92,6 +140,25 @@ export class ArmsUsersAdminController {
       }),
     });
     return updated;
+  }
+
+  @Delete(':id')
+  @Roles('admin', 'system_supervisor')
+  @HttpCode(HttpStatus.OK)
+  async delete(
+    @Req() request: RequestWithAuth,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const auth = request.authContext!;
+    const removed = await this.authAccessService.deleteArmsUser(auth, id);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'arms_user_deleted',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `auth-access/admin/users/${id}`,
+      details: JSON.stringify({ loginId: removed.loginId }),
+    });
+    return removed;
   }
 
   private parseOptionalBranchId(raw: string | undefined): number | undefined {

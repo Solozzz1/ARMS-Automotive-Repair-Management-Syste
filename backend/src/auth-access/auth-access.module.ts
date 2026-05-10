@@ -10,7 +10,9 @@ import { AuthController } from './auth.controller';
 import { AuthAccessController } from './auth-access.controller';
 import { AuthAccessGuard } from './auth-access.guard';
 import { AuthAccessService } from './auth-access.service';
+import { ArmsPasswordResetTokenEntity } from './entities/arms-password-reset-token.entity';
 import { ArmsUserEntity } from './entities/arms-user.entity';
+import { MailService } from './mail.service';
 import { RolesGuard } from './roles.guard';
 import { jwtExpiryToSeconds } from './jwt-expiry';
 import { UserSeedService } from './user-seed.service';
@@ -18,7 +20,11 @@ import { UserSeedService } from './user-seed.service';
 @Module({
   imports: [
     AuditGovernanceModule,
-    TypeOrmModule.forFeature([ArmsUserEntity, BranchEntity]),
+    TypeOrmModule.forFeature([
+      ArmsUserEntity,
+      ArmsPasswordResetTokenEntity,
+      BranchEntity,
+    ]),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
@@ -44,6 +50,7 @@ import { UserSeedService } from './user-seed.service';
   controllers: [AuthController, AuthAccessController, ArmsUsersAdminController],
   providers: [
     AuthAccessService,
+    MailService,
     UserSeedService,
     Reflector,
     {

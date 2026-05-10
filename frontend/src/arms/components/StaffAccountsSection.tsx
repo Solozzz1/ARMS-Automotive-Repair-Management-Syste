@@ -9,6 +9,7 @@ type ArmsUserRow = {
   role: string
   branchId: number
   active: boolean
+  passwordResetEmail?: string | null
   createdAt?: string
 }
 
@@ -27,8 +28,10 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
 
   const [newLoginId, setNewLoginId] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [newPasswordResetEmail, setNewPasswordResetEmail] = useState('')
   const [newRole, setNewRole] = useState<ArmsRole>('service_advisor')
   const [newBranchId, setNewBranchId] = useState('1')
+  const [emailEdits, setEmailEdits] = useState<Record<number, string>>({})
 
   const load = useCallback(async () => {
     setErr(null)
@@ -63,6 +66,14 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     return () => window.clearTimeout(id)
   }, [load])
 
+  useEffect(() => {
+    const m: Record<number, string> = {}
+    for (const u of users) {
+      m[u.id] = u.passwordResetEmail ?? ''
+    }
+    setEmailEdits(m)
+  }, [users])
+
   const createUser = async () => {
     setErr(null)
     setMsg(null)
@@ -74,16 +85,21 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     }
     setBusy(true)
     try {
+      const body: Record<string, unknown> = {
+        loginId: newLoginId.trim(),
+        password: newPassword,
+        role: newRole,
+        branchId,
+        active: true,
+      }
+      const recovery = newPasswordResetEmail.trim()
+      if (recovery !== '') {
+        body.passwordResetEmail = recovery
+      }
       const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users`, {
         method: 'POST',
         headers: vm.authHeaders,
-        body: JSON.stringify({
-          loginId: newLoginId.trim(),
-          password: newPassword,
-          role: newRole,
-          branchId,
-          active: true,
-        }),
+        body: JSON.stringify(body),
       })
       if (!res.ok) {
         setErr(`${res.status} ${await res.text()}`)
@@ -92,6 +108,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
       setMsg(`Created ${newLoginId.trim()}`)
       setNewLoginId('')
       setNewPassword('')
+      setNewPasswordResetEmail('')
       await load()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Create failed')
@@ -124,12 +141,120 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     }
   }
 
+  const deleteUser = async (id: number, loginId: string) => {
+    setErr(null)
+    setMsg(null)
+    if (!canWrite) return
+    if (!window.confirm(`Permanently delete staff login "${loginId}"? This cannot be undone.`)) {
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users/${id}`, {
+        method: 'DELETE',
+        headers: vm.authHeaders,
+      })
+      if (!res.ok) {
+        setErr(`${res.status} ${await res.text()}`)
+        return
+      }
+      setMsg(`Deleted ${loginId}`)
+      await load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Delete failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveRecoveryEmail = async (id: number) => {
+    setErr(null)
+    setMsg(null)
+    if (!canWrite) return
+    const raw = emailEdits[id]?.trim() ?? ''
+    setBusy(true)
+    try {
+      const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users/${id}`, {
+        method: 'PATCH',
+        headers: vm.authHeaders,
+        body: JSON.stringify({ passwordResetEmail: raw === '' ? null : raw }),
+      })
+      if (!res.ok) {
+        setErr(`${res.status} ${await res.text()}`)
+        return
+      }
+      setMsg('Recovery email updated')
+      await load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Update failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendPasswordResetEmail = async (id: number) => {
+    setErr(null)
+    setMsg(null)
+    if (!canWrite) return
+    setBusy(true)
+    try {
+      const res = await armsFetch(
+        `${vm.base}/api/v1/auth-access/admin/users/${id}/send-password-reset`,
+        { method: 'POST', headers: vm.authHeaders },
+      )
+      if (!res.ok) {
+        setErr(`${res.status} ${await res.text()}`)
+        return
+      }
+      setMsg('Password reset email queued (if SMTP is configured).')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Request failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setTempPassword = async (id: number, loginId: string) => {
+    setErr(null)
+    setMsg(null)
+    if (!canWrite) return
+    if (
+      !window.confirm(
+        `Set temporary password for "${loginId}" using the server default (see ARMS_DEFAULT_TEMP_PASSWORD in .env)?`,
+      )
+    ) {
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await armsFetch(
+        `${vm.base}/api/v1/auth-access/admin/users/${id}/set-temp-password`,
+        {
+          method: 'POST',
+          headers: vm.authHeaders,
+          body: JSON.stringify({}),
+        },
+      )
+      if (!res.ok) {
+        setErr(`${res.status} ${await res.text()}`)
+        return
+      }
+      setMsg(`Temporary password set for ${loginId}`)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Request failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="intake">
       <h2>Staff accounts</h2>
       <p className="hint">
-        Branch admins only see and manage staff in their home branch; system supervisors are org-wide. Accounts are
-        deactivated via <code>active</code>, not deleted. Branch must exist when creating a login.
+        Branch admins only see and manage staff in their home branch; system supervisors are org-wide. Set a
+        recovery email so users can use 'Forgot password' on the login page, or use 'Send reset email' / 'Set temp
+        password' here. Outbound mail requires SMTP variables in backend <code>.env</code>. The last active{' '}
+        <code>system_supervisor</code> cannot be deleted.
       </p>
 
       <fieldset>
@@ -157,6 +282,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                 <th>Role</th>
                 <th>Branch</th>
                 <th>Active</th>
+                {canWrite ? <th>Recovery email</th> : null}
                 {canWrite ? <th>Actions</th> : null}
               </tr>
             </thead>
@@ -170,6 +296,24 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                   <td>{u.active ? 'yes' : 'no'}</td>
                   {canWrite ? (
                     <td>
+                      <input
+                        className="field"
+                        style={{ maxWidth: '11rem' }}
+                        type="email"
+                        autoComplete="off"
+                        placeholder="—"
+                        value={emailEdits[u.id] ?? ''}
+                        onChange={(e) =>
+                          setEmailEdits((prev) => ({ ...prev, [u.id]: e.target.value }))
+                        }
+                      />{' '}
+                      <button type="button" disabled={busy} onClick={() => void saveRecoveryEmail(u.id)}>
+                        Save
+                      </button>
+                    </td>
+                  ) : null}
+                  {canWrite ? (
+                    <td>
                       {u.active ? (
                         <button type="button" disabled={busy} onClick={() => void patchUser(u.id, { active: false })}>
                           Deactivate
@@ -178,7 +322,25 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                         <button type="button" disabled={busy} onClick={() => void patchUser(u.id, { active: true })}>
                           Reactivate
                         </button>
-                      )}
+                      )}{' '}
+                      <button type="button" disabled={busy} onClick={() => void deleteUser(u.id, u.loginId)}>
+                        Delete
+                      </button>
+                      <br />
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void sendPasswordResetEmail(u.id)}
+                      >
+                        Send reset email
+                      </button>{' '}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void setTempPassword(u.id, u.loginId)}
+                      >
+                        Set temp password
+                      </button>
                     </td>
                   ) : null}
                 </tr>
@@ -203,6 +365,16 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
+            />
+          </label>
+          <label className="field">
+            Recovery email (optional)
+            <input
+              type="email"
+              value={newPasswordResetEmail}
+              onChange={(e) => setNewPasswordResetEmail(e.target.value)}
+              autoComplete="off"
+              placeholder="For forgot-password / reset links"
             />
           </label>
           <label className="field">

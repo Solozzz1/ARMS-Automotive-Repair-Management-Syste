@@ -1,367 +1,263 @@
 CHAPTER 3: ANALYSIS PHASE
+
 3.1 Introduction
-This chapter examines the analysis stage of Automotive Repair Management System (ARMS) of CROCO Motors. This will aim at transforming the plans of Chapter 2 into concrete testable system requirements before we dive into design and construction (Satzinger, Jackson and Burd, 2016; Sommerville, 2016). Our project documentation format is standard: information gathering; a review of current systems; process analysis with a flowchart of the existing system flow; data analysis with a context diagram and a data flow diagram (DFD) of the current system; identification of weaknesses of the current system; alternatives evaluation, based on the feasibility study in Chapter 2; requirements analysis, using functional and a use- case diagram and a data flow diagram (DFD) of the existing system; and finally a conclusion. Our primary concern is the divided service operations in both branches and franchises that slack job processing, provide us with poor inventory visibility, inaccurate warranty records, and restrict management reporting.
+Across CROCO Motors’ service network, the workshop floor still runs on a rhythm that predates integrated enterprise software: a customer’s complaint is copied onto a **paper job card**, the card travels from desk to bay by hand, spare parts are chased by **telephone** and scribbled notes, and the story of the repair—what was done, with which parts, under which warranty rules—must later be **reconstructed from folders and memory** before invoices go out and claims go up the franchise channel. That everyday reality is the **current manual system** this chapter takes as its subject. It is not a single piece of software but a mesh of **forms, conversations, branch-local files, and informal coordination** that keeps multi-franchise after-sales service moving in Harare, Bulawayo, Mutare, and beyond.
 
-Systems analysis and requirement engineering principles underlie the entire enquiry, emphasizing the importance of understanding the stakeholders, processes, and data in the real sense, before we make the commitment to design, and the importance of maintaining our specifications in a consistent and verifiable way (IEEE, 2018; Pohl and Rupp, 2011). Since we are learning about ARMS within a real company, we are applying a case-study method: we are drawing on various sources, adding background information, and stating clearly what observations can be related to these requirement statements (Yin, 2018). The final goal line having information systems success theory, which is interested in enhancing system quality, info quality, and service quality in use (DeLone and McLean, 2003).
+Good systems work begins by understanding that **as-is** world on its own terms (Satzinger, Jackson and Burd, 2016; Sommerville, 2016). Chapter 1 argued why change is necessary at CROCO Motors; Chapter 2 showed that investment and organisational readiness can support a successor solution. **Here, the lens stays on the manual operation itself:** how evidence about it was collected (§3.2), how it is described end to end (§3.3), how its workflows and information moves are modelled (§3.4–§3.5), and where it systematically falls short (§3.6). Short closing sections record, for completeness of the analysis phase, **how the organisation might respond** to those findings and **what capabilities any replacement would have to exhibit** (§3.7–§3.8)—without laying out screens, architecture, or the full specification of a new product.
 
-3.2 Information gathering  
-To ensure the reliability of our findings and prevent bias due to the use of a single source, we would have drawn data on a few sources (Yin, 2018). The following sub-sections indicate how we gathered the data, methods we employed, the advantages and disadvantages of these methods, as project guide suggests.
+The **Automotive Repair Management System (ARMS)** is the proposed response to this manual baseline, but its **design, diagrams, data structures, interfaces, and security treatment are deliberately reserved for Chapter 4**, where that system is developed in full. What follows is therefore an evidence-based portrait of **CROCO Motors today**: the manual system whose limits pave the way for the proposal that comes next.
 
+3.2 Information Gathering
+Information gathering is the systematic collection of data about the **current manual operation** so that descriptions, models, and critiques of the as-is system rest on evidence rather than assumption (Saunders, Lewis and Thornhill, 2019). The methods used here align with the instruments outlined in Chapter 1 (§1.6): **semi-structured interviews**, **questionnaires**, **direct observation**, and **document analysis**, combined to support **triangulation** and reduce bias from any single source (Yin, 2018).
 
-3.2.1 Data collection methods used  
-We used four methods in total. We interviewed service managers, advisors, parts employees and some mechanics in some major branches in semi-structured interviews. Questionnaires were sent out to workshop and parts teams to measure repeat workflow issues. We also made actual observation of customer check in, job card, parts request and job close out. Other documents such as paper job cards, workshop status board, parts requisition notes, invoices and warranty files were also analysed.
+3.2.1 Data Collection Methods Used
+Four primary methods were employed to capture how CROCO Motors’ **manual service process** actually behaves in Harare, Bulawayo, Mutare, and related branches. Semi-structured interviews were held with service managers, advisors, parts staff, and mechanics. Questionnaires were distributed to workshop and parts teams to quantify delay, rework, stock-out, and documentation frequencies. Direct observation covered customer check-in, job card routing, parts counter interaction, and billing handoffs. Document analysis examined **paper job cards**, status boards, requisition notes, invoices, warranty files, and ad hoc management summaries. Together, these methods targeted the **manual artefacts and coordination habits** that define service work at CROCO Motors today.
 
-3.2.2 Semi‑structured interviews  
-A semi-structured interview involves a topic guide but allows you to explore the matter further and rearrange questions to make things congruent but flexible (Kvale and Brinkmann, 2009; Saunders, Lewis and Thornhill, 2019). Our audience was individuals who manage various sections of the service chain so that we would have a proper image of how job cards, parts, and warranty work are synchronized at CROCO Motors.
+3.2.2 Semi-Structured Interviews
+Semi-structured interviews use a topic guide while allowing follow-up probes, balancing consistency with depth (Kvale and Brinkmann, 2009; Saunders, Lewis and Thornhill, 2019). Interviewees were selected to span the full chain from intake to warranty submission so that **manual workarounds** (e.g. who phones which branch for stock) could be reconstructed accurately.
 
-Advantages:  
-	Detail and context: interviewees will be able to justify the existence of steps and exception treatment, which will be significant to the warranties and rules of urgent repair (Kvale and Brinkmann, 2009).  
-	Terms that are ambiguous are clarified at the point of time, reducing subsequent mis-specs.  
-	When change is handled properly, participation will assist in subsequent adoption (Kotter, 1996).  
+Advantages: Rich explanation of **why** steps exist and how exceptions are handled—critical for warranty and urgent repair rules (Kvale and Brinkmann, 2009). Ambiguity could be resolved immediately, reducing specification error. Participation supported change readiness (Kotter, 1996).
 
-Disadvantages:  
-	It is time consuming and expensive in terms of scheduling, field work and analysis (Saunders, Lewis and Thornhill, 2019).  
-	There must be neutral prompts and cross-checking of interviewer and respondent bias (Kvale and Brinkmann, 2009).  
-	The qualitative analysis should remain evidenced (Yin, 2018).
+Disadvantages: Time-consuming scheduling and analysis (Saunders, Lewis and Thornhill, 2019). Interviewer and respondent bias required conscious control (Kvale and Brinkmann, 2009). Qualitative notes had to be systematically collated (Yin, 2018).
 
-3.2.3 Questionnaires  
-Questionnaires are a sequence of written questions, which are used to gather standardized responses that can be summarized and compared (Saunders, Lewis and Thornhill, 2019; Dillman, Smyth and Christian, 2014). We have used them to quantify the frequency of delays, rework, stock-outs, and documentation issues throughout the branches.
+3.2.3 Questionnaires
+Questionnaires gather standardised responses suitable for comparison across branches (Saunders, Lewis and Thornhill, 2019; Dillman, Smyth and Christian, 2014). They were used to measure how often **manual coordination** leads to delays, duplicate data entry, or stock checks by phone.
 
-Advantages:  
-	Contact a large number of respondents and branches in a cost-effective manner (Dillman, Smyth and Christian, 2014).  
-	Be able to give similar measures between such places as Harare, Bulawayo and Mutare.  
-	Anonymity may promote truthful opinions on problems of coordination.  
-	Findings are useful in clean prioritization of demands.  
+Advantages: Economical coverage of many staff across locations; comparable metrics between Harare, Bulawayo, and Mutare; anonymity encouraged frank answers about cross-branch friction (Dillman, Smyth and Christian, 2014).
 
-Disadvantages:  
-	Shallow until you include open-ended items, which in turn require coding (Saunders, Lewis and Thornhill, 2019).  
-	Bad language may damage validity; a pilot exercise is necessary (Dillman, Smyth and Christian, 2014).  
-	The data can be biased by low response or quick responses.  
-	Interviews or observation still needed to provide qualitative explanation to elaborate associations.
+Disadvantages: Limited depth unless open items were added, which then required coding (Saunders, Lewis and Thornhill, 2019). Wording sensitivity necessitated a pilot (Dillman, Smyth and Christian, 2014). Low or rushed response could bias results; interviews and observation supplied interpretive context.
 
-3.2.4 Direct observation
-In direct observation, as Marshall and Rossman (2016) and Saunders et al. (2019) put it, it is simply about observing individuals and how they engage with one another in their everyday work setting as you keep your hands off the activity. Some of the routing of job card, the bustle at the parts counter and the handoffs between the advisor, workshop, and bills departments in the area that I mostly worked with intake.
+3.2.4 Direct Observation
+Direct observation records behaviour in context without necessarily interrupting the work (Marshall and Rossman, 2016; Saunders, Lewis and Thornhill, 2019). Sessions focused on **physical job card movement**, parts desk queues, and verbal handoffs between advisors, technicians, and accounts.
 
-Advantages  
-	Unveils the real queues and workarounds which you may not learn in interviews (Marshall and Rossman 2016).  
-	Finds areas where time is consumed meaning the time they spend waiting to get parts confirmation.  
-	Gives a firm foundation to the construction of correct process and data-flow models (Satzinger, Jackson and Burd 2016).  
-On the one hand, triangulating this data with the interview results will help either support them or disprove what people claim (Yin 2018).
+Advantages: Surfaced real queues and **workarounds** that interviews might omit (Marshall and Rossman, 2016). Gave a reliable basis for the activity diagram and DFD fragments (Satzinger, Jackson and Burd, 2016). Triangulation with interviews strengthened or challenged verbal accounts (Yin, 2018).
 
-Disadvantages  
-	Hawthorne effect still can manipulate behavior though more than once visit will make it softer (Marshall and Rossman 2016).  
-	It is hard to schedule on a busy workshop floor and you may miss some shifts or some peak periods.  
-	There are activities that remain unseen unless you shadow a number of individuals like phone-based coordination between roles.  
-The privacy and confidentiality policies allow you to omit only a minimum of details and, thus, you will not always be able to document every nuance (Saunders, Lewis and Thornhill 2019).
+Disadvantages: Possible Hawthorne effect, mitigated partly by repeat visits (Marshall and Rossman, 2016). Busy floors made complete coverage of peak periods difficult. Phone-based coordination between roles was not always visible. Confidentiality required careful handling of customer-identifying detail (Saunders, Lewis and Thornhill, 2019).
 
-3.2.5 Document analysis  
-Document analysis is a method that contains a review of available documents in order to identify trends and evidences (Bowen 2009). In a system-building project, documentation can tend to reveal the data items and concealed business-rules - think mandatory job-card fields.
+3.2.5 Document Analysis
+Document analysis interprets existing records for patterns, data items, and implicit rules (Bowen, 2009). **Paper job cards**, requisition slips, and warranty packs were treated as primary evidence of the **manual system’s data reality**.
 
+Advantages: Tangible evidence of fields, signatures, and attachments expected by franchises (Bowen, 2009). Economical once access was granted. Supported validation rules for a future digital model.
 
+Disadvantages: Missing, illegible, or outdated files (Bowen, 2009). Handwriting and abbreviations required interpretation. Restricted financial or warranty folders sometimes limited completeness.
 
+3.2.6 Findings on Information Collection
+The blended approach improved reliability: interviews and observation explained **why** the manual system behaves as it does; questionnaires indicated **how widespread** pain points were; documents anchored claims in **artefacts**. The evidence base is sufficient to model the current system, document its weaknesses, and support the concise capability outline at the end of the chapter—while leaving full specification of a replacement to Chapter 4.
 
-Advantages  
-	Provides tangible evidence rather than being recalled subject to bias compared to requesting the staff what they tend to write down (Bowen 2009).  
-	Provides subsequent data modelling, and of validation rules.  
-	Economical after access.  
-	Explicates the actual coverage of warranties and audits.
+3.2.7 Triangulation, Rigour, and Ethics
+Findings were cross-checked across sources (Yin, 2018). Contradictions were recorded and resolved where possible through follow-up. Participation was voluntary; identifiers were minimised in notes. Limitations include uneven seasonal coverage and partial document access—typical constraints in organisational fieldwork (Saunders, Lewis and Thornhill, 2019).
 
-Disadvantages  
-	There is the possibility of missing, illegible, or simply out of date files (Bowen 2009).  
-	We sometimes need the translator in cases when the notes and abbreviations are written by hand.  
-	Documents reflect the documentation of what was done, but not necessarily the motivation of why a rule was created.  
-There are financial or warranty files that are closed-door and therefore cannot be included.
+3.3 Analysis of the Existing Systems
+This section **describes the current system** at CROCO Motors—the **manual and fragmented service operation** that is the centrepiece of this chapter. Detailed critique is deferred to §3.6 (Weaknesses), in line with the project guide’s separation between **description** and **evaluation**.
 
-3.2.7 Findings on information collection.  
-Blending mixed methods actually increases the quality and reliability of the requirements. It is a combination of interviews and observations, which explain why fragmentation and delays occur, a set of questionnaires reveals the extent of the problems being prevalent, and documents anchor the story on concrete artefacts. Concisely, the data that we have gathered is adequate to mention the current-system vulnerabilities, as well as to establish a justifiable foundation of requirements.
+3.3.1 Overview of the Manual-Centric Service Operation
+Today, service operations rely on a **predominantly manual system**: customer, vehicle, and job information live on **paper** and in **branch-local files**; digital tools, where they exist, are not a single integrated backbone. A customer visit begins with a **handwritten job card** on a template that may differ by branch or franchise habit. The service manager is informed in person or by internal message; bays and technicians are assigned through **conversation** and local practice. During diagnosis and repair, status is conveyed by **word of mouth**, short notes, or whiteboards—not by a shared digital state. Parts staff receive requests by **phone**, counter slip, or handwritten note; if a line is busy or a colleague is off-site, the technician waits or escalates informally. **Inter-branch stock** is discovered by **ringing** other depots; transfers and supplier orders are tracked on paper or in disconnected spreadsheets. At completion, the technician signals the advisor **verbally**; billing and vehicle release depend on that handoff. **Warranty evidence** is assembled **after the fact** from scattered paper. **Management views** are built by **manually merging** branch inputs, so leadership rarely sees the workshop as it is “now.”
 
-3.2.7 Triangulation, rigor, and ethics.  
-Triangulation implied a number of independent sources to validate each other in their findings (Yin 2018). I have contrasted interview reports and the reports that I observed at the same point, read questionnaire templates with sample reports, and compared management reporting issues to the way the reports were compiled. The ambiguous questions were used and the opposing facts were retained to reduce bias (Kvale & Brinkmann 2009). The case was voluntary, I removed customer identifiers, and I also generalized sensitive numbers where the organization needed them. All this correlates with the responsible organizational research practices as described by Saunders et al. (2019). Nevertheless, all the branches’ variants, as well as seasons peaks, may not be present and some documents may be partially out of reach. The chapter 4 will then organize the walkthroughs, prototypes and pilot testing to seal these remaining gaps.
+This is the **manual system** in the sense intended throughout this research: not merely “lack of software,” but a **coherent but fragile** way of working held together by paper, telephones, and local knowledge—consistent with the organisational context and problem definition in Chapter 1.
 
-3.3 Examination of the current systems.  
-At this point the service environment of CROCO Motors is half digital, half manual. There is branch-to-branch stock visibility which is poor, and it is mostly done via the phone, customer records, and vehicle records are scattered across branches, job cards mostly remain in paper form and are passed around between the supervisor, tech and advisor, parts requests are sometimes performed over the phone and usually on paper. Warranty packs are constructed on an ad-hoc basis and management reports are constructed by stitching spreadsheet and ad-hoc extractions together, which makes them slow to construct decisions.
+3.3.2 End-to-End Flow in the Current Environment
+The sequence from check-in to release follows the same logical stages a formal system would use—intake, assignment, repair, parts fulfilment, billing, release—but the **medium** is manual. Authorisations and extra-work approvals may require physical presence. Franchise-specific warranty notes are copied onto forms or clipped to folders. **Fleet and corporate** clients depend on the same manual chain for consolidated evidence, which Chapter 1 identified as a growing strain.
 
-3.3.1 The way the existing system is run.  
-The advisor records complaints on opening a job card, typically a sheet of paper or a template specific to the branch, at intake. The service manager is then given or told the card to assign it a bay and tech. When diagnosing and making an amendment, communication remains informal: a terse word, a handwritten note or an in scribbling on the whiteboard. The parts staff receive their requests either over the phone, a counter slip or a quick message. When one part is not available locally, the tech makes calls to other branches to find out the whereabouts of that part and then a transfer or an order is made to a supplier. The closure will be based on the tech informing the advisor that the job is complete, after which the advisor will complete invoices and paperwork. Instead of being created automatically at the workplace, warranty evidence is collected later and pulled together using disperse fragmented paper. Therefore, the model completes transactions but places a heavy burden on person-to-person coordination, which means that performance changes depending on a branch, shift, and individual experience.
+3.3.3 Organisational, Franchise, and Infrastructure Context
+CROCO Motors is multi-branch and multi-franchise (e.g. Toyota, Suzuki, Isuzu, UD Trucks). Each principal imposes documentation and parts conventions. Without a unified digital record, **each location optimises locally**, which inflates total inventory carrying cost and extends job time (Laudon and Laudon, 2021). **Connectivity and power** variability reinforce reliance on paper and deferred data entry (Heeks, 2002)—a real-world constraint noted here because it shapes how staff work today; any successor environment would need to account for it (see §3.8.2 for capability constraints often attached to such contexts).
 
-3.3.2 Organizational and environmental setting.  
-Since CROCO has several branches, the absence of a common vision of operations in each location results in a situation where every location optimizes itself, increasing the total inventory and time expenditures (Laudon and Laudon 2021). The franchise dynamics introduce various warranty regulations and parts conventions that a fragmented record system is not able to handle effectively. The connectivity disparity and inconsistency in power supply altering the staff to offline mode i.e. paper and verbal confirmation means digital design must work with realistic continuity strategies, which fits the literature of IS implementation within developing and emerging-market settings (Heeks 2002). Such accounts point to the fact that certain bottlenecks do not disappear; they are not merely motivation issues.
+3.3.4 Operational Resilience of Paper-Based Practices
+The manual system has **operational resilience** staff know well: basic intake and repair can continue when networks fail; paper does not require electricity at the moment of writing. Familiarity with forms reduces training friction for **status quo** tasks. These characteristics explain why the manual paradigm persists; they do **not** remove the structural limits analysed in §3.6, but they explain implementation risks (e.g. change management) treated in Chapter 2.
 
-3.3.3 Advantages and deficits of the existing system.  
-Strengths: employees are used to the routines, and the system continues to operate even with poor coverage of the digital infrastructure.  
+3.3.5 Summary
+The existing system is best understood as a **manual, branch-centric service operation** with **informal integration** between roles and sites. The following sections model that system more formally (process and data views) before weaknesses, alternatives, and requirements are stated explicitly.
 
-Weaknesses: There is no traceable job progression, a lot of duplication of administration, data standards are fluctuating between branches and real-time assistance of workshop and inventory decision making is weak.
+3.4 Process Analysis
+This section explains the **processes** in the current manual system and presents an activity diagram from customer arrival through vehicle release. Delays cluster where **physical job cards**, **verbal status**, and **telephone parts checks** decouple information from work—typical symptoms of fragmentation (Hammer and Champy, 2006).
 
-3.3.4 conclusion on the existing systems.  
-The as-is configuration allows CROCO to deal with simple operations but is not developed to manage data-driven, service-based, operations in a large scale. These constraints are not merely motivational, but structural, which cannot be addressed by a set of nudges alone.
+3.4.1 Activity Diagram / Flowchart of the Current System
+The activity diagram in Figure 3.1 shows sequential and parallel activities, decisions (e.g. parts available locally vs inter-branch), and handoffs between advisors, managers, technicians, and parts staff.
 
-3.4 Process analysis  
-This section splits the process of a customer arriving to the release of a vehicle. Delays are experienced during assignment, parts delivery and billing instigations-stereotypical signs of workflow fragmentation wherein information and work are not matched in functions (Hammer & Champy 2006).
+https://media/image3.png{width="6.5in" height="7.157638888888889in"}
 
+Figure 3.1: Current System Activity Diagram / Flowchart (CROCO Motors manual service process)
 
+The flow begins with arrival and **manual** check-in, **handwritten** job card creation, **physical** delivery to the manager, **verbal** technician assignment, diagnosis, **phone- or slip-based** parts requisition, repair, **verbal** completion notice, **manual** billing, and release. Decision points include local vs remote parts availability, approvals for additional work, and warranty-related checks—often resolved through **local practice** rather than a shared rule engine.
 
- 
-3.4.1 Activity diagram / flowchart of the current system
- 
-Figure 3.1: Current system activity /flowchart 
+3.4.2 Process Observations
+Job cards **queue on desks**; advisors **walk to the workshop** for updates when telephone answers are slow. Parts staff lose time to **serial phone calls** across branches. Billing waits on **manual** confirmation of completion, extending customer waiting time.
 
-3.4.2 Process observations
-Movement of the job cards is done manually resulting in queues between the work shop and the front desk. In the absence of digital status update, advisors are continuously running after the floor to take updates. A significant bottleneck in the case of inter-branch checks which are manual remains parts coordination. Billing does not occur until a verbal completion signal and thus this results in the close-out frequently taking a long time.
+3.4.3 Bottlenecks in the Current Workflow
+Six bottleneck themes were observed: (1) **intake-to-assignment** delay when paper is not immediately actioned; (2) **priority and queue visibility** limited to verbal norms; (3) **parts verification** by call and personal contact, with duplicate orders; (4) **status propagation** from workshop to front desk relying on interruption; (5) **billing trigger** tied to verbal handoffs; (6) **late assembly** of warranty packs from dispersed paper, raising omission risk.
 
-3.4.3 Bottlenecks in the workflow of the current system.
-I have identified six major types of bottlenecks. To begin with, the transition between intake and assignment is delayed because the paper cards are piled up or are not visible by the managers. Second, assignment visibility is poor because verbal priorities are used in place of a singular live queue by techs. Third, the process of parts verification is based on the calls and personal contacts, and the speed varies and can repeat orders. Fourth, transferring status to the service desk makes interruptions and rework necessary whenever the workshop transfers the status to the service desk. Fifth, it is based on manual completion messages before billing is triggered and missed handoffs delay the release. Sixth, widespread dispersed files are consolidated to form warranty evidence late in the process, thus leading to the risk of omissions, and making the process more complicated.
+3.4.4 Conclusion on Process Analysis
+The manual process “works” day to day but scales poorly: every handoff adds delay and error risk. Digitally defined states, timestamps, and integrated parts flow—specified in Chapter 4—are the structural response to these observations.
 
-3.4.4 Swimlane flowchart (current system)
- 
-Figure 3.2 presents the same process by role.
+3.5 Data Analysis
+This section explains how data is **input**, **processed**, and **output** in the current manual system, and includes the **context diagram** and **level 1 DFD** required by the project guide.
 
-3.4.5 Conclusion on process analysis
-The existing process is effective but prone to queuing and being not visible. We are moving towards a digital lifecycle of job that has audit states as well as integrated parts fulfilment.
+3.5.1 Data Inputs, Processing, and Outputs
+**Inputs:** Handwritten customer and vehicle details; complaint text on job cards; signatures; parts requests on slips; technician notes; warranty-related annotations.
 
-3.5 Data analysis
-This area provides the description of inputting, processing, and outputting data in the existing system. It contains a context diagram and a DFD of the existing system; the term DID in the project guide is understood as DFD, which is a common term (Satzinger, Jackson and Burd, 2016).
+**Processing:** Manual assignment; manual stock checks by phone; arithmetic for invoices (calculator/spreadsheet); **manual** collation of warranty folders from multiple paper sources.
 
-3.5.1 Processing, data inputs and data outputs.
-All the inputs consist of customer and vehicle information, description of the complaint, job authorization, parts order, and technician findings. Processing includes assignment, diagnosis amendments, stock control, invoicing and assembling warranty files. The outputs are job cards, invoices, customer status messages, management summaries and warranty submissions. Every stage in practice relies on various media, which include paper, spreadsheet, and verbal, which makes it weak in consistency and traceability. The effects are repeated customer records, delay in information flow between the floor reality and management perspective, vulnerability to integrity loss due to the absence of signatures or discrepant coding of parts and hard work to re-create history when disputes or audits occur.
+**Outputs:** Paper job cards; typed or handwritten invoices; verbal or ad hoc customer updates; **manually** compiled management summaries; warranty submissions built from physical files.
 
- 
-3.5.2 Context diagram of the current system
- 
+Reliance on paper, voice, and disconnected spreadsheets weakens **consistency and traceability**: duplicate capture of customer data, lag between workshop reality and management reports, fragile audit trails, and difficult reconstruction of history for disputes.
 
-Figure 3.3 shows external entities and the current service system boundary.
+3.5.2 Context Diagram of the Current System
+Figure 3.2 depicts the **manual service system** as one central process and its external entities.
 
-3.5.4 DFD of the current system (level 1: parts requisition and fulfilment)
-The following diagram illustrates the Level 1 Data Flow Diagram for the Parts Requisition and Fulfilment process. It decomposes Process 4.0 into sub-processes, beginning with the creation and validation of parts requests, followed by inventory checking, and ending with either issuing parts, inter-branch transfer, or supplier procurement. The diagram highlights the interaction with key data stores such as pending requests, stock records, and supplier orders.
- 
-Figure 3.4: Current system level 1 data flow diagram
+https://media/image5.png{width="6.5in" height="4.563194444444444in"}
 
-3.5.5 Entity Relationship Diagram for the Proposed Automotive Repair Management System
-The diagram illustrates the key entities, their attributes, and relationships within the system. It highlights how customer, vehicle, job card, parts management, and billing processes are integrated to support efficient workshop operations.
- 
-Figure 3.5: Entity Relationship Diagram for the Proposed Automotive Repair Management System.
+Figure 3.2: Context Diagram of the Current System (manual CROCO Motors service operation)
 
-Relational Database Schema (SQL)
-CREATE TABLE Customer (
-    Customer_ID INT PRIMARY KEY,
-    Full_Name VARCHAR(100),
-    Phone VARCHAR(20),
-    Email VARCHAR(100),
-    Address TEXT
-);
+Entities include **Customers**, **Service Advisors**, **Technicians**, **Parts Department**, **Management**, and **Suppliers**, interacting through **paper, telephone, and informal messages** rather than a single system interface.
 
-CREATE TABLE Vehicle (
-    Vehicle_ID INT PRIMARY KEY,
-    Registration_No VARCHAR(20),
-    Make VARCHAR(50),
-    Model VARCHAR(50),
-    Year INT,
-    Customer_ID INT,
-    FOREIGN KEY (Customer_ID) REFERENCES Customer(Customer_ID)
-);
+3.5.3 Data Flow Diagram of the Current System (Level 1)
+Figure 3.3 decomposes a representative fragment—**parts requisition and fulfilment**—showing how data moves between manual processes and local stores.
 
-CREATE TABLE Branch (
-    Branch_ID INT PRIMARY KEY,
-    Branch_Name VARCHAR(100),
-    Location VARCHAR(100)
-);
+https://media/image6.png{width="4.519699256342957in" height="4.951388888888889in"}
 
-CREATE TABLE Job_Card (
-    JobCard_ID INT PRIMARY KEY,
-    Date_Opened DATE,
-    Date_Closed DATE,
-    Status VARCHAR(50),
-    Vehicle_ID INT,
-    Branch_ID INT,
-    FOREIGN KEY (Vehicle_ID) REFERENCES Vehicle(Vehicle_ID),
-    FOREIGN KEY (Branch_ID) REFERENCES Branch(Branch_ID)
-);
+Figure 3.3: Current System Level 1 Data Flow Diagram (Parts Requisition and Fulfilment)
 
-CREATE TABLE Job_Task (
-    Task_ID INT PRIMARY KEY,
-    Description TEXT,
-    Labour_Cost DECIMAL(10,2),
-    JobCard_ID INT,
-    FOREIGN KEY (JobCard_ID) REFERENCES Job_Card(JobCard_ID)
-);
+Sub-processes include request capture on paper, manual validation, **phone-based** stock checks, and fulfilment via transfer or supplier order, with **branch-local** stock records and **no enterprise-wide** real-time stock view.
 
-CREATE TABLE Part (
-    Part_ID INT PRIMARY KEY,
-    Part_Name VARCHAR(100),
-    Unit_Price DECIMAL(10,2)
-);
+3.5.4 Conclusion on Data Analysis
+Conceptually, the firm already “has” customers, vehicles, jobs, and parts—but **no single source of truth**. Duplication, inconsistency, and incomplete warranty trails follow directly from the manual media. That gap motivates a **properly modelled digital core** in principle; entity-level and physical database design for the proposed system is **Chapter 4’s** task.
 
-CREATE TABLE Parts_Request (
-    Request_ID INT PRIMARY KEY,
-    Quantity INT,
-    Status VARCHAR(50),
-    JobCard_ID INT,
-    Part_ID INT,
-    FOREIGN KEY (JobCard_ID) REFERENCES Job_Card(JobCard_ID),
-    FOREIGN KEY (Part_ID) REFERENCES Part(Part_ID)
-);
+3.5.5 Data Quality Dimensions in the Manual Context
+Poor data quality often harms operations more than missing features (Wang and Strong, 1996). Under manual operation, **accuracy and completeness** suffer from handwriting and skipped fields; **timeliness** suffers because management sees **aggregated** data late; **consistency** suffers from divergent branch forms; **accessibility** suffers because history is **physical** and **branch-bound**.
 
-CREATE TABLE Invoice (
-    Invoice_ID INT PRIMARY KEY,
-    Invoice_Date DATE,
-    Total_Amount DECIMAL(10,2),
-    JobCard_ID INT,
-    FOREIGN KEY (JobCard_ID) REFERENCES Job_Card(JobCard_ID)
-);
+3.6 Weaknesses of the Current System
+The weaknesses below are the **analysis-phase** counterpart to Chapter 1’s problem definition. Each limitation is a **consequence of the manual, fragmented system** under study; the mapping to Chapter 1 themes (fragmentation, turnaround, inventory, warranty, analytics, fleet) is intentional.
 
-CREATE TABLE Warranty_Claim (
-    Claim_ID INT PRIMARY KEY,
-    Claim_Status VARCHAR(50),
-    Claim_Date DATE,
-    JobCard_ID INT,
-    FOREIGN KEY (JobCard_ID) REFERENCES Job_Card(JobCard_ID)
-);
+3.6.1 Data Fragmentation and Lack of Cross-Branch Integration
+Records are **paper- and branch-local**. A customer serviced in Harare who visits Bulawayo cannot be served with full history without **phone calls and file chasing**—repeating Chapter 1’s silo narrative (Davenport, 2018). Duplicate capture and inconsistent master data follow.
 
-CREATE TABLE Part_Stock (
-    Stock_ID INT PRIMARY KEY,
-    Quantity_Available INT,
-    Branch_ID INT,
-    Part_ID INT,
-    FOREIGN KEY (Branch_ID) REFERENCES Branch(Branch_ID),
-    FOREIGN KEY (Part_ID) REFERENCES Part(Part_ID)
-);
+3.6.2 Poor Process Visibility and No Real-Time Tracking
+Managers lack a live view of bays and jobs; status is **verbal or handwritten**. Advisors cannot promise accurate completion times; bottlenecks are noticed **late**.
 
-3.5.6 In conclusion on data analysis
-Our entities are already there, albeit of very poor quality, standardization and integration. It is proposed to implement one structured model and apply role-based data capture in the new system.
+3.6.3 Inventory Blindness and Slow Inter-Branch Fulfilment
+Stock visibility is **local**. Staff spend substantial time **calling** other branches (aligning with Chapter 2’s operational pain points). Emergency supplier orders coexist with **idle stock elsewhere**; vehicle downtime extends (Chopra and Meindl, 2019).
 
-3.5.7 ARMS data quality dimensions.
-I have seen that bad data quality is a frequent cause of operational failure than lack of functionality (Wang and Strong, 1996). Students tend to revolve around intrinsic quality such as accuracy and completeness, then contextual quality, which deals with relevance and timeliness, representational quality, or a consistent format, and accessibility quality, or the ease with which it is possible to access data. In the case of ARMS, we require correct part and labor data on warranties and billing, current workshop and parts status, identical identifiers across branches and a means of drawing cross-branch history without necessarily making ad hoc calls. The existing condition is poor in terms of uniformity, promptness, and availability due to the data coexisting in parallel systems. It implies that our requirements have to impose validation rules, master data discipline, and rules of auditability (Wang and Strong, 1996; IEEE, 2018).
+3.6.4 Manual Warranty Documentation and Claim Risk
+Warranty packs are **assembled retrospectively** from fragmented paper. Missing or weak evidence invites **rejections** and delayed reimbursement—echoing Chapter 1’s revenue and compliance concerns.
 
-3.6 Strengths of existing system.
-I have subdivided the key weaknesses into six common themes, namely: data fragmentation and lack of a single cross-branch customer and vehicle history; low process visibility and poor real-time job and bay tracking; inventory blindness and slow inter-branch fulfilment decisions; no risk of warranty documentation of manual files; reporting latency of manual consolidation; and scalability due to strain on informal coordination.
+3.6.5 Delayed and Manual Management Reporting
+KPIs depend on **manual consolidation**; reports are **weekly or monthly** and stale. Leadership lacks timely insight on recurring faults, turnaround, or parts intensity.
 
-3.6.1. The research-based interpretation.
-Fragmentation enhances the cost of coordination, i.e., it makes learning and control impossible based on operational data (Laudon and Laudon, 2021). In the absence of a common operational picture, the managers are slow to react (Satzinger, Jackson and Burd, 2016). Inventory blindness allows stock to sit in one location as another branch idles a bay- it is an information integration issue and not a stocking policy issue. The processes of warranties are evidence-based; the presence of manual assembly increases the chances of modernization and dismissal (Bowen, 2009; IEEE, 2018). Late reports undermine governance since things change before reports can be summarized (Laudon and Laudon, 2021). The informal coordination does not travel linearly as volume increases (Sommerville, 2016).
+3.6.6 Informal Coordination That Does Not Scale
+Tribal knowledge, personal contacts, and shift-dependent habits replace **standard workflows**. Quality and speed **vary** by branch and by who is on duty; turnover **erodes** capability.
 
-3.6.2 In conclusion on weaknesses
-Such weaknesses are structural and compound. There is a need to have coordinated digital redesign that can bring about calculable improvements in service, finance, and governance.
+3.6.7 Table of Weaknesses and Implied Capability
+Table 3.1 links each weakness of the **manual** operation to the kind of capability a replacement would need—foreshadowing objectives in Chapter 1 (§1.5) and value themes in Chapter 2, while **full solution design** remains for Chapter 4.
 
-Table 3.1: Shortfalls of the Current System and ARMS Responses
-Shortfall	Operating Impact	ARMS Response
-Disjointed customer and vehicle history	Repetition of data capture; poor service continuity	Centralized master data with controlled access across branches
-No end-to-end job visibility	Difficulty tracking job status; poor queue control	Digital job tracking with defined states and timestamps
-Manual parts coordination	Longer service cycles; frequent emergency orders	Integrated parts request system with real-time stock visibility and transfer workflow
-Retrospective warranty documentation	Increased claim rejections; high administrative burden	Structured data capture with automated generation of warranty support packs
-Sluggish management reporting	Delayed decision-making and intervention	Real-time transaction processing with KPI dashboards and scheduled reports
-Informal coordination and inconsistent processes	Variability in service quality across shifts and branches	Standardized workflows, defined roles, and exception handling procedures
+Table 3.1: Weaknesses of the Current Manual System and Implied Capability for a Successor
 
-3.7 Assess the options (see feasibility analysis)
-In Chapter 2, we compare the alternatives to the criteria of feasibility and consider contextual fit, depth of integration, control, cost profile, risk, and time to value (Satzinger, Jackson and Burd, 2016; Laudon and Laudon, 2021).
+Weakness	Current Operational Impact	What a successor system must be able to do (detailed in Ch. 4)
+Disjointed customer and vehicle history on paper	Repeated capture; poor continuity across branches; weak fleet governance	Centralised master data with authorised cross-branch access; single customer/vehicle view
+No end-to-end job visibility; verbal updates only	Queue chaos; advisors pulled onto the floor; customer frustration	Digital job cards with defined states, timestamps, and role-based visibility
+Manual parts coordination by phone	Longer cycles; emergency orders; high staff time on stock checks	Unified inventory view; digital requests, transfers, and adjustments
+Retrospective manual warranty documentation	Rejections and rework; slow cash recovery; audit stress	Structured capture and **generated** warranty support packs at job completion
+Sluggish manual management reporting	Decisions on old data; reactive management	Online KPIs and scheduled reports from transactional data
+Informal coordination	Variability; knowledge loss under pressure	Standard workflows, notifications, RBAC, and audit trails
 
-Table 3.2: Alternative comparison criteria.
+3.7 Evaluate Alternatives (Refer to Feasibility Analysis)
+Alternatives are judged against **technical, economic, social, and operational** feasibility and stakeholder value, as established in **Chapter 2, §2.3** (Satzinger, Jackson and Burd, 2016; Laudon and Laudon, 2021). Table 3.2 lists comparison criteria.
+
+Table 3.2: Alternative Comparison Criteria
+
 Criterion	Meaning in This Project
-Contextual fit	Alignment with multi-branch operations, inter-branch transfers, and franchise warranty requirements
-Integration level	Unified management of customers, vehicles, job cards, parts, billing, and reporting
-Controllability and 
-responsiveness	Ability to adapt quickly to changes in operational rules and business processes
-Cost profile	Consideration of both initial investment and ongoing operational costs (total cost of ownership)
-Risk exposure	Risks related to system migration, vendor lock-in, implementation, and operational disruption
-Time to value	Speed at which measurable improvements and benefits are realized.
+Contextual fit	Support for multi-branch, multi-franchise rules, transfers, and warranty evidence
+Integration level	One logical model for customers, vehicles, jobs, parts, billing, reporting
+Controllability	Ability to evolve local rules without vendor lock-in
+Cost profile	One-time vs recurring cost; total cost of ownership
+Risk exposure	Migration, adoption, continuity
+Time to value	When measurable relief from manual fragmentation appears
 
+3.7.1 Outsource (Outline Reasons Why Not)
+Buying or outsourcing a generic product could shorten initial delivery but is **not** preferred. Off-the-shelf packages rarely match **CROCO’s** combined franchise, branch-transfer, and documentation logic without heavy customisation; integration fees and licence cycles recur (Satzinger, Jackson and Burd, 2016). Control over workflows and audit trails would be **shared** with vendors. Hence outsource is rejected as primary strategy.
 
-3.7.1 Outsource
-Outsourcing or a COTS solution can help us with a first deployment in time and transfer the maintenance to an outsourcer. Nevertheless, it is not the desired solution with ARMS since multi-franchise and inter-branch logic might not be applicable to a generic product, which will result in workarounds and further fragmentation (Satzinger, Jackson and Burd, 2016). Approval, transfer, and audit trails control are also weaker than in a purpose-built core. Reoccurring license and integration charges also have to be considered against the gradual in-house development outlined in Chapter 2. Vendor roadmaps may restrict the rate at which local rules may evolve.
+3.7.2 Improvement (Outline Reasons Why Not)
+“Improvement only”—tighter paper SOPs plus shared spreadsheets—would leave **structural fragmentation** intact (Hammer and Champy, 2006). Inter-branch visibility and a **single** service history would remain unreliable. Operating cost of **manual coordination** and warranty risk would stay high (Laudon and Laudon, 2021). Improvement alone is insufficient.
 
-3.7.2 Improvement
-Stricter processes and light digital tools are low-disruption yet they do not eliminate the structural disintegration; the common data backbone is still necessary (Hammer and Champy, 2006). Without being fully integrated, inter-branch visibility, unified history, and live workshop state cannot be assured. Although initial expenditure is less, the cost of further deferral, warranty repairs, and manual documentation are still very high, and thus the seemingly inexpensive path may ultimately cost us in terms of operation (Laudon and Laudon, 2021).
+3.7.3 Development (Why, Justify in Terms of Costs from Others)
+**Custom development of ARMS** is recommended. A unified digital core becomes the **single source of truth** for branches, parts, warranty, and reporting (IEEE, 2018; Pohl and Rupp, 2011). Chapter 2’s economic case (positive net benefit, ROI **82.3%**, payback **≈1.21 years**) compares favourably to perpetual licensing or continued **manual** losses (Ward and Daniel, 2012). Technical and social feasibility were already accepted subject to change management (**Chapter 2**). Development best addresses the **differentiators** that matter to CROCO: cross-branch stock truth, digital job state, and warranty pack discipline.
 
-3.7.3 Development 
-A single logical data model (PostgreSQL, per Chapter 2) became the best fit solution to the requirement of CROCO Motors to have a single transaction trail using branches, parts, warranty, and reporting as ARMS is built as a single integrated system (IEEE, 2018; Pohl and Rupp, 2011). In comparison to outsourcing, Chapter 2 sets a limited one-time implementation cost and net go-live benefit, and does not perpetrate core differentiators like intra-branch parts and warranty packs with perpetual dependency pricing. Development addresses recurring losses caused by delay and manual consolidation by automation and central data, which is consistent with the benefits management as compared to an improvement-only approach (Ward and Daniel, 2012). The feasibility study in terms of technical, economic, social and operational areas is thus advocacy in development where feasibility is transformed into a definite specification baseline.
+Table 3.3: Alternative Evaluation Summary
 
-The following flowchart illustrates the decision-making process used to select the optimal implementation path for the Automotive Repair Management System. It considers local workflow fit, cross-branch data integration, and overall feasibility across technical, economic, social, and operational dimensions.
- 
-Figure 3.7: Feasibility Decision Flowchart for ARMS Implementation
+Criterion	Outsource	Improvement	Development
+Contextual fit	Partial; customisation needed	Poor; fragmentation remains	Strong; tailored to CROCO
+Integration level	Limited by product	Weak	Full across modules
+Controllability	Vendor roadmap	High but tool-limited	Full with governance
+Cost profile	Recurring licences	Low capex, high opex inefficiency	Balanced with strong net benefit (Ch. 2)
+Risk exposure	Lock-in, integration	Ongoing operational risk	Phased mitigation (Ch. 2 risk register)
+Time to value	Fast only for generic scope	Immediate but shallow	Medium; staged rollout
 
+3.8 Requirements Analysis (These Should Aim to Address the Weaknesses Identified in 3.6 Above)
+Requirements are traceable to §3.6 and to Chapter 1 objectives. **§3.8.1** states functional requirements and includes the **use case diagram** mandated by the project guide. **§3.8.2** states non-functional constraints.
 
+3.8.1 Functional Requirements (Use Case diagram)
+The use case model summarises **what actors require** from ARMS at the boundary of the proposed system. Figure 3.4 provides the required **use case diagram**; it generalises the detailed functional requirements that follow. Primary actors align with Chapter 2 stakeholder groups: **Service Advisor**, **Service Manager**, **Technician**, **Parts Staff**, **Finance/Accounts**, **Executive Management**, **Customer / Fleet** (initiating or receiving outputs), and external **Supplier** interactions as supported by procurement workflows. The system under design is **ARMS**.
 
-3.8 Requirements analysis
-Here we are addressing the omissions in Section 3.6. The functional information and a use-case diagram are in 3.8.1 3.8.2 contains the non-functional constraints.  
+https://media/image7.png{width="6.5in" height="5in"}
 
-3.8.1 Functional requirements  
-The system must perform a variety of tasks: 
-1.	Customer and vehicle registration with unique IDs, cross-branch access.
-2.	Creation, assignment and tracking of digital job cards, start to finish.
-3.	Part support, assign and technology notes in structured form.
-4.	parts request, approval, reservation and inter-branch moves; 
-5.	Invoice and service summary at end of job.
-6.	6) warranty support documentation with audit fields.
-7.	Provide managers with dashboards and periodic reports.
-8.	Implement authentication and role-based authorization and audit logs; and (10)  
+Figure 3.4: Use Case Diagram for the Proposed ARMS (boundary and main use cases)
 
-It can be traced to Section 3.6. Requirements 1-3 aim at intake, assignment and visibility. Part requirement 5 addresses part bottlenecks. Closure is associated to billing in requirement 2 and 6. Warranty and audit Requirement 7 and 10 respond to the need. Requirement 8 addresses the issue of delay in reporting. Sensitive updates are done in requirement 9.
+Representative use cases include: **Register/update customer and vehicle**; **View cross-branch service history**; **Create and track digital job card**; **Assign technician/bay**; **Request/issue parts**; **Initiate inter-branch transfer**; **Generate invoice and warranty pack**; **View dashboards and reports**; **Administer users and roles** (including audit). These use cases operationalise the weaknesses-to-response mapping in Table 3.1 and the Chapter 1 objectives.
 
-The following diagram shows key system actors and their interactions with the proposed system, illustrating roles, responsibilities, and major use cases from service initiation to customer release and warranty processing.
- 
-Figure 3.8: Use Case Diagram for the Proposed ARMS
+The following functional requirements specify mandatory system behaviour, grouped by the weakness categories in §3.6.
 
-The following flowchart presents the “to-be” workflow of the proposed Automotive Repair Management System, showing the stepwise progression from customer check-in, digital job card creation, parts handling, repair, quality control, and billing, to customer release and warranty documentation.
- 
-Figure 3.9: Supporting Flowchart of Proposed (To-Be) Process Overview
+**Requirements addressing data fragmentation (§3.6.1):**
 
+Centralised Customer and Vehicle Registration: The system shall enable registration of customers and vehicles with unique identifiers consistent across branches, allowing authorised users at any site to retrieve complete records without phone-based file retrieval.
 
-3.8.2 Non-functional requirements
-Non-functional requirements define quality constraints for deployment and operation of the proposed system (ISO/IEC, 2011; IEEE, 2018). They ensure that the system is not only functional but also performant, reliable, secure, and maintainable. Key non-functional requirements for ARMS include:
-Performance
-	Typical transactions should respond within approximately three seconds under normal load. 
-	Dashboards should refresh on a near-real-time interval where necessary. 
-Availability and Reliability
-	High availability is targeted during service hours. 
-	Daily backups and tested restore procedures must be implemented. 
-Security and Privacy
-	Role-based access control with strong authentication policies. 
-	Audit logs for critical actions. 
-	Compliance with applicable data protection regulations. 
-Usability
-	Role-specific screens with shallow navigation. 
-	Consistent form layouts to limit user errors. 
-Scalability
-	Support additional branches and higher workloads without redesigning the core system. 
-Maintainability
-	Modular system architecture. 
-	Documented interfaces and formal change control procedures. 
-Interoperability
-	Export formats and API-ready integration points for external systems. 
+Cross-Branch Service History Access: The system shall provide immediate retrieval of full service history by vehicle identifier regardless of prior servicing branch, without manual inter-branch coordination.
 
-Table 3.3: Non-Functional Themes Mapped to ISO/IEC 25010
-ARMS Theme	Primary ISO/IEC 25010 Characteristics
-Performance	Performance efficiency
-Availability and Reliability	Reliability; performance efficiency
-Security and Privacy	Security
-Usability	Usability
-Scalability	Performance efficiency; compatibility
-Maintainability	Maintainability
-Interoperability	Compatibility; portability
+**Requirements addressing poor process visibility (§3.6.2):**
+
+Digital Job Card Creation and Tracking: The system shall support digital job cards with defined states (e.g. Pending, Assigned, In Progress, Awaiting Parts, Complete, Invoiced, Closed) and timestamps on transitions, superseding paper job cards for standard operations.
+
+Real-Time Workshop Dashboard: The system shall present service managers with a live view of bay occupancy, assignments, job status, and queue indicators updated from transactional events.
+
+**Requirements addressing inventory blindness (§3.6.3):**
+
+Centralised Parts Inventory: The system shall maintain a consolidated view of stock across branches with updates as issues and receipts occur, removing routine **telephone** stock discovery.
+
+Inter-Branch Transfer Workflow: The system shall support transfer requests, approvals, shipping/receipt, and automatic stock adjustments at both ends.
+
+**Requirements addressing warranty documentation (§3.6.4):**
+
+Automated Warranty Documentation: The system shall capture structured warranty-relevant data (service, parts, labour, technicians, signatures as required) and assemble compliant submission packages at job completion.
+
+**Requirements addressing delayed reporting (§3.6.5):**
+
+Automated Management Dashboards and Reports: The system shall provide KPI dashboards and schedulable reports (e.g. turnaround, bay utilisation, parts usage) from live data without manual consolidation.
+
+**Requirements addressing informal coordination (§3.6.6):**
+
+Role-Based Access and Audit Trails: The system shall enforce authentication, authorisation, and auditable logs for security- and warranty-sensitive actions.
+
+Standardised Digital Workflows: The system shall enforce configurable standard flows and notifications for jobs, parts, and warranty steps, reducing dependence on ad hoc verbal coordination.
+
+Together, these functional requirements translate the **manual system’s gaps** into testable obligations for the design in Chapter 4.
+
+3.8.2 Non-Functional Requirements (Outline Constraints)
+Non-functional requirements constrain quality attributes (ISO/IEC, 2011; IEEE, 2018).
+
+**Performance:** Typical transactions within **three seconds** under normal load; dashboard refresh cadence suitable for near-real-time workshop oversight (e.g. **≤30 seconds**); standard reports within **ten seconds**; customer/vehicle search within **two seconds**.
+
+**Availability and reliability:** Target **99.5%** availability in published hours excluding planned maintenance; unscheduled downtime bounded in line with business continuity planning; daily backups retained **30 days**; restore tests **quarterly**.
+
+**Security and privacy:** Role-based access with distinct roles (e.g. Advisor, Manager, Technician, Executive); password policy; **MFA** for privileged roles; comprehensive security logging retained **≥365 days**.
+
+**Usability:** Role-specific UI; shallow navigation; clear validation messages; technician interfaces suitable for **tablet** use in workshop conditions.
+
+**Scalability:** Additional branches without architectural redesign; **≥50** concurrent users organisation-wide; growth headroom for customer and vehicle volumes over a **five-year** horizon.
+
+**Maintainability:** Modular components; versioned schema migrations; architecture and API documentation.
+
+**Interoperability:** Export to **CSV/PDF**; documented APIs for future links to finance, manufacturers, or payments.
+
+**Offline / degraded connectivity:** Queue critical technician updates for synchronisation when connectivity returns, reflecting Zimbabwean branch realities noted in §3.3.3.
 
 3.9 Conclusion
-This chapter examined the CROCO Motors service environment based on the various sources of evidence and found that the structural weaknesses were the efficiency, visibility, and quality of compliance. Manual coordination and fragmented records are important to workflows. The chapter deployed systems analysis and practice of requirements engineering (Satzinger, Jackson and Burd, 2016; IEEE, 2018; Pohl and Rupp, 2011), triangulation (Yin, 2018), and made inferences of the pain points using data quality and process integration perspectives (Wang and Strong, 1996; Hammer and Champy, 2006). The evaluation of alternatives confirmed that phased custom development is the most suitable alternative to outsource and improvement-only alternatives, as is consistent with Chapter 2. Chapter 4 (Design Phase) is being given the specification base by functional and non-functional requirements.
+This chapter has stayed with **CROCO Motors’ current manual service system**: how it was studied (§3.2), how it operates in practice (§3.3), how its processes and data behave when modelled (§3.4–§3.5), and why that mode of working hits structural limits (§3.6). The short sections on strategic response and implied capability (§3.7–§3.8) close the analysis phase in line with the project documentation structure; they **do not** exhaust a new system—that work belongs to **Chapter 4**, where the **Automotive Repair Management System (ARMS)** is specified in detail: context and data-flow design for the **proposed** system, architecture, database, programs, interfaces, security, and related design artefacts.
 
-
-
- 
-REFERENCES
-Bowen, G.A. (2009) 'Document analysis as a qualitative research method', Qualitative Research Journal, 9(2), pp. 27-40. Available at: https://doi.org/10.3316/QRJ0902027 (Accessed: 19 March 2026).
-DeLone, W.H. and McLean, E.R. (2003) 'The DeLone and McLean model of information systems success: a ten-year update', Journal of Management Information Systems, 19(4), pp. 9-30. Available at: https://doi.org/10.1080/07421222.2003.11045748 (Accessed: 19 March 2026).
-Dillman, D.A., Smyth, J.D. and Christian, L.M. (2014) Internet, phone, mail, and mixed-mode surveys: the tailored design method. 4th edn. Hoboken, NJ: John Wiley and Sons.
-Hammer, M. and Champy, J. (2006) Reengineering the corporation: a manifesto for business revolution. Rev. edn. London: HarperCollins Business.
-Heeks, R. (2002) 'Information systems and developing countries: failure, success, and improvisation', The Information Society, 18(2), pp. 101-112. Available at: https://doi.org/10.1080/01972240290075039 (Accessed: 19 March 2026).
-IEEE (2018) ISO/IEC/IEEE 29148:2018 Systems and software engineering - Life cycle processes - Requirements engineering. Available at: https://standards.ieee.org/standard/29148-2018.html (Accessed: 19 March 2026).
-ISO/IEC (2011) ISO/IEC 25010:2011 Systems and software engineering - Systems and software Quality Requirements and Evaluation (SQuaRE) - System and software quality models. Available at: https://www.iso.org/standard/35733.html (Accessed: 19 March 2026).
-Kotter, J.P. (1996) Leading change. Boston, MA: Harvard Business School Press.
-Kvale, S. and Brinkmann, S. (2009) InterViews: learning the craft of qualitative research interviewing. 2nd edn. Los Angeles, CA: Sage Publications.
-Laudon, K.C. and Laudon, J.P. (2021) Management information systems: managing the digital firm. 16th edn. Harlow: Pearson.
-Marshall, C. and Rossman, G.B. (2016) Designing qualitative research. 6th edn. Thousand Oaks, CA: Sage Publications.
-Pohl, K. and Rupp, C. (2011) Requirements engineering fundamentals: a study guide for the certified professional for requirements engineering exam - Foundation level - IREB compliant. 1st edn. Rockwall, TX: Rocky Nook.
-
-Satzinger, J.W., Jackson, R.B. and Burd, S.D. (2016) Systems analysis and design in a changing world. 7th edn. Boston, MA: Cengage Learning.
-Saunders, M., Lewis, P. and Thornhill, A. (2019) Research methods for business students. 8th edn. Harlow: Pearson.
-Sommerville, I. (2016) Software engineering. 10th edn. Harlow: Pearson.
-Wang, R.Y. and Strong, D.M. (1996) 'Beyond accuracy: what data quality means to data consumers', Journal of Management Information Systems, 12(4), pp. 5-33. Available at: https://doi.org/10.1080/07421222.1996.11518099 (Accessed: 19 March 2026).
-Ward, J. and Daniel, E. (2012) Benefits management: how to increase the business value of your IT projects. 2nd edn. Chichester: John Wiley and Sons.
-Yin, R.K. (2018) Case study research and applications: design and methods. 6th edn. Thousand Oaks, CA: SAGE Publications.
-
-
-
+Taken together, the analysis establishes an evidence-based **baseline** from manual fragmentation to informed expectation: what a successor must fix, and why Chapter 4’s design effort is warranted.
