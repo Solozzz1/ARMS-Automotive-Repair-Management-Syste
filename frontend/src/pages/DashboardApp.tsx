@@ -6,7 +6,11 @@ import { ApiStatusBanner } from '../arms/components/ApiStatusBanner'
 import { AuthSessionBar } from '../arms/components/AuthSessionBar'
 import { DashboardModulePanels } from './dashboard/DashboardModulePanels'
 import { DashboardNav } from './dashboard/DashboardNav'
-import { getVisibleNavModules, normalizeSection } from './dashboard/dashboardConfig'
+import {
+  formatArmsRoleDisplay,
+  getVisibleNavModules,
+  normalizeSection,
+} from './dashboard/dashboardConfig'
 
 export function DashboardApp() {
   const vm = useArmsApp()
@@ -32,9 +36,34 @@ export function DashboardApp() {
   }, [section, fromUrl, dashboardModules, navigate])
 
   return (
-    <main className="arms-shell">
-      <ApiStatusBanner apiHealth={vm.apiHealth} base={vm.base} />
-      <AuthSessionBar vm={vm} />
+    <main className="arms-shell dashboard-shell">
+      <div className="dashboard-status-strip">
+        <ApiStatusBanner apiHealth={vm.apiHealth} base={vm.base} />
+      </div>
+      <header className="dashboard-page-header">
+        <div className="dashboard-page-copy">
+          <p className="dashboard-eyebrow">ARMS control center</p>
+          <h1>Operations dashboard</h1>
+          <p className="dashboard-page-subtitle">
+            Monitor customers, workshop flow, parts, billing, analytics, and compliance from one
+            role-aware workspace.
+          </p>
+        </div>
+        {vm.sessionUser && (
+          <div className="dashboard-user-card" aria-label="Signed-in user context">
+            <span className="dashboard-user-avatar" aria-hidden="true">
+              {vm.sessionUser.userId.slice(0, 2).toUpperCase()}
+            </span>
+            <span>
+              <strong>{formatArmsRoleDisplay(vm.sessionUser.role)}</strong>
+              <small>Branch {vm.sessionUser.branchId}</small>
+            </span>
+          </div>
+        )}
+      </header>
+      <div className="dashboard-account-card">
+        <AuthSessionBar vm={vm} />
+      </div>
 
       <DashboardNav
         modules={dashboardModules}

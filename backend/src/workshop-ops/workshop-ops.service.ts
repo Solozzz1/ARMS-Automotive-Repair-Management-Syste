@@ -129,4 +129,26 @@ export class WorkshopOpsService {
         .slice(0, 50),
     };
   }
+
+  async getWorkshopDirectory(query: DashboardQuery) {
+    const dashboard = await this.getDashboard(query);
+    const techIds = dashboard.technicianWorkload.map((t) => t.technicianId);
+    const bayCapacity = dashboard.bayUtilization.capacity;
+    const fromJobs = new Set(
+      dashboard.bayUtilization.perBay.map((p) => p.bay),
+    );
+    for (let i = 1; i <= bayCapacity; i++) {
+      fromJobs.add(`B${i}`);
+    }
+    const bayOptions = [...fromJobs].sort().map((value) => ({
+      label: value,
+      value,
+    }));
+    return {
+      branchId: dashboard.branchId,
+      technicianIdsRecent: techIds,
+      bayOptions,
+      bayCapacity,
+    };
+  }
 }

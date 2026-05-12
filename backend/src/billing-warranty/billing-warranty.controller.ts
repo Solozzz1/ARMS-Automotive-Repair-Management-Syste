@@ -1,24 +1,27 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Post,
   Query,
   Req,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { ParsePositiveIntPipe } from '../common/pipes/parse-positive-int.pipe';
 import { Roles } from '../auth-access/roles.decorator';
 import type { RequestWithAuth } from '../auth-access/request-with-auth';
 import {
   BILLING_READ_ROLES,
   BILLING_WRITE_ROLES,
+  WARRANTY_CLAIM_TRANSITION_ROLES,
 } from './billing-warranty.roles';
 import { BillingWarrantyService } from './billing-warranty.service';
+import { TransitionWarrantyClaimDto } from './dto/transition-warranty-claim.dto';
 
 @Controller({ path: 'billing-warranty', version: '1' })
 export class BillingWarrantyController {
@@ -30,7 +33,7 @@ export class BillingWarrantyController {
   @HttpCode(HttpStatus.CREATED)
   @Roles(...BILLING_WRITE_ROLES)
   createInvoiceFromJobCard(
-    @Param('jobCardId', ParseIntPipe) jobCardId: number,
+    @Param('jobCardId', ParsePositiveIntPipe) jobCardId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.createInvoiceFromJobCard(
@@ -42,7 +45,7 @@ export class BillingWarrantyController {
   @Get('invoices/:id')
   @Roles(...BILLING_READ_ROLES)
   getInvoice(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.findInvoice(id, req.authContext!);
@@ -51,7 +54,7 @@ export class BillingWarrantyController {
   @Get('invoices/:id/document')
   @Roles(...BILLING_READ_ROLES)
   async getInvoiceDocument(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Query('format') format: string | undefined,
     @Req() req: RequestWithAuth,
     @Res() res: Response,
@@ -84,7 +87,7 @@ export class BillingWarrantyController {
   @Get('invoices/by-job-card/:jobCardId')
   @Roles(...BILLING_READ_ROLES)
   getInvoiceByJobCard(
-    @Param('jobCardId', ParseIntPipe) jobCardId: number,
+    @Param('jobCardId', ParsePositiveIntPipe) jobCardId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.findInvoiceByJobCard(
@@ -97,7 +100,7 @@ export class BillingWarrantyController {
   @HttpCode(HttpStatus.CREATED)
   @Roles(...BILLING_WRITE_ROLES)
   generateWarrantyPack(
-    @Param('invoiceId', ParseIntPipe) invoiceId: number,
+    @Param('invoiceId', ParsePositiveIntPipe) invoiceId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.generateWarrantyPackFromInvoice(
@@ -109,7 +112,7 @@ export class BillingWarrantyController {
   @Get('warranty-packs/by-invoice/:invoiceId')
   @Roles(...BILLING_READ_ROLES)
   getWarrantyByInvoice(
-    @Param('invoiceId', ParseIntPipe) invoiceId: number,
+    @Param('invoiceId', ParsePositiveIntPipe) invoiceId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.findWarrantyByInvoice(
@@ -121,7 +124,7 @@ export class BillingWarrantyController {
   @Get('warranty-packs/:id')
   @Roles(...BILLING_READ_ROLES)
   getWarrantyPack(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.billingWarrantyService.findWarrantyPackage(
@@ -133,7 +136,7 @@ export class BillingWarrantyController {
   @Get('warranty-packs/:id/document')
   @Roles(...BILLING_READ_ROLES)
   async getWarrantyDocument(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Query('format') format: string | undefined,
     @Req() req: RequestWithAuth,
     @Res() res: Response,
@@ -161,5 +164,33 @@ export class BillingWarrantyController {
     );
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
+  }
+
+  @Post('warranty-packs/:packId/claims')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(...BILLING_WRITE_ROLES)
+  createWarrantyClaim(
+    @Param('packId', ParsePositiveIntPipe) packId: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.createWarrantyClaimFromPackage(
+      packId,
+      req.authContext!,
+    );
+  }
+
+  @Post('warranty-claims/:id/transition')
+  @HttpCode(HttpStatus.OK)
+  @Roles(...WARRANTY_CLAIM_TRANSITION_ROLES)
+  transitionWarrantyClaim(
+    @Param('id', ParsePositiveIntPipe) id: number,
+    @Body() dto: TransitionWarrantyClaimDto,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.transitionWarrantyClaim(
+      id,
+      dto,
+      req.authContext!,
+    );
   }
 }

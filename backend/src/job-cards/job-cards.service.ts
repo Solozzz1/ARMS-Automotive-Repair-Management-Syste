@@ -16,11 +16,14 @@ import { AuthContext } from '../auth-access/auth-types';
 import { BranchesService } from '../customer-vehicle/branches.service';
 import { CustomersService } from '../customer-vehicle/customers.service';
 import { VehiclesService } from '../customer-vehicle/vehicles.service';
+import { InventoryPartsService } from '../inventory-parts/inventory-parts.service';
 import { AddJobCardNoteDto } from './dto/add-job-card-note.dto';
 import { AssignJobCardDto } from './dto/assign-job-card.dto';
 import { CreateJobCardDto } from './dto/create-job-card.dto';
+import { CreateJobPartIssueDto } from './dto/create-job-part-issue.dto';
 import { TransitionJobCardDto } from './dto/transition-job-card.dto';
 import { JobCardEntity } from './entities/job-card.entity';
+import { JobPartIssueEntity } from './entities/job-part-issue.entity';
 import { JobCardStatusEventEntity } from './entities/job-card-status-event.entity';
 import { JobCardStatus } from './job-card.types';
 
@@ -41,9 +44,12 @@ export class JobCardsService {
     private readonly jobCardRepository: Repository<JobCardEntity>,
     @InjectRepository(JobCardStatusEventEntity)
     private readonly statusEventRepository: Repository<JobCardStatusEventEntity>,
+    @InjectRepository(JobPartIssueEntity)
+    private readonly jobPartIssueRepository: Repository<JobPartIssueEntity>,
     private readonly customersService: CustomersService,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
+    private readonly inventoryPartsService: InventoryPartsService,
     private readonly auditGovernanceService: AuditGovernanceService,
   ) {}
 
@@ -293,6 +299,63 @@ export class JobCardsService {
       qb.andWhere('jc.branchId = :branchId', { branchId: branchFilter });
     }
     return qb.getMany();
+  }
+
+  async listJobPartIssues(
+    jobCardId: number,
+    auth: AuthContext,
+  ): Promise<JobPartIssueEntity[]> {
+    await this.findOne(jobCardId, auth);
+    return this.jobPartIssueRepository.find({
+      where: { jobCardId },
+      order: { id: 'DESC' },
+      take: 200,
+    });
+  }
+
+  async createJobPartIssue(
+    jobCardId: number,
+    dto: CreateJobPartIssueDto,
+    auth: AuthContext,
+  ): Promise<JobPartIssueEntity> {
+    const job = await this.findByIdOrFailForWrite(jobCardId, auth);
+    const allowed: JobCardStatus[] = [
+      'assigned',
+      'in_progress',
+      'qc_pending',
+      'on_hold',
+    ];
+    if (!allowed.includes(job.status)) {
+      throw new BadRequestException(
+        'Parts may only be issued while the job is assigned, in progress, on hold, or awaiting QC.',
+      );
+    }
+    await this.inventoryPartsService.consumeStockAtBranch(
+      dto.partId,
+      job.branchId,
+      dto.quantity,
+      auth,
+    );
+    const row = this.jobPartIssueRepository.create({
+      jobCardId: job.id,
+      partId: dto.partId,
+      branchId: job.branchId,
+      quantity: String(dto.quantity),
+      issuedBy: auth.userId,
+    });
+    const saved = await this.jobPartIssueRepository.save(row);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'job_part_issue_created',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `job-cards/${job.id}/part-issues/${saved.id}`,
+      details: JSON.stringify({
+        partId: dto.partId,
+        quantity: dto.quantity,
+        branchId: job.branchId,
+      }),
+    });
+    return saved;
   }
 
   private async recordStatusEvent(

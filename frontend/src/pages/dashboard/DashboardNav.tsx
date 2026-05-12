@@ -25,11 +25,13 @@ export function DashboardNav({ modules, selectedModule, onSelect }: Props) {
           key={module.id}
           type="button"
           className={module.id === selectedModule ? 'active' : ''}
+          aria-current={module.id === selectedModule ? 'page' : undefined}
           onClick={() => {
             onSelect(module.id)
           }}
         >
-          {module.label}
+          <span className="dashboard-nav-orb" aria-hidden="true" />
+          <span className="dashboard-nav-label">{module.label}</span>
         </button>
       ))}
     </nav>

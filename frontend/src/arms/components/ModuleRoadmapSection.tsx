@@ -4,7 +4,7 @@ type Props = { vm: ArmsAppViewModel }
 
 export function ModuleRoadmapSection({ vm }: Props) {
   return (
-    <section>
+    <div className="module-roadmap-body" role="region" aria-label="Module delivery tracker">
       <h2>Module Delivery Tracker</h2>
       <ul className="modules">
         {vm.roadmap.map((item) => (
@@ -18,6 +18,6 @@ export function ModuleRoadmapSection({ vm }: Props) {
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   )
 }

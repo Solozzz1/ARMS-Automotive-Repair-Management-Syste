@@ -11,8 +11,25 @@ import {
   YAxis,
 } from 'recharts'
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
 
 type Props = { vm: ArmsAppViewModel }
+
+const chartColors = {
+  cycle: 'var(--chart-cycle)',
+  bay: 'var(--chart-bay)',
+  stockOut: 'var(--chart-stock)',
+  partsBill: 'var(--chart-parts)',
+}
+
+const chartTooltipStyle = {
+  border: '1px solid color-mix(in srgb, var(--border) 72%, transparent)',
+  borderRadius: 14,
+  background: 'var(--surface-strong)',
+  boxShadow: 'var(--dashboard-soft-shadow)',
+  color: 'var(--text-h)',
+}
 
 export function AnalyticsSection({ vm }: Props) {
   const branchChartData = vm.analyticsBranches.map((b) => ({
@@ -39,38 +56,43 @@ export function AnalyticsSection({ vm }: Props) {
         : []
 
   return (
-    <section className="intake">
-      <h2>Analytics and reporting (Sprint 10)</h2>
-      <p className="hint">Executive KPI snapshot, branch comparison, and filtered queries.</p>
+    <section className="intake dashboard-panel">
+      <h2>Analytics and reporting</h2>
+      <p className="hint">KPI snapshot, branch comparison, and date-filtered views for leadership and finance.</p>
       <fieldset>
         <legend>KPI dashboard</legend>
         <div className="grid">
-          <label>
-            Branch id filter (optional)
+          <Field id="arms-analytics-branch" label="Branch id filter (optional)">
             <input
+              id="arms-analytics-branch"
               value={vm.analyticsBranchFilter}
               onChange={(e) => vm.setAnalyticsBranchFilter(e.target.value)}
               placeholder="e.g. 1"
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.analyticsErr)}
             />
-          </label>
-          <label>
-            From (ISO date)
+          </Field>
+          <Field id="arms-analytics-from" label="From (ISO date)">
             <input
+              id="arms-analytics-from"
               value={vm.analyticsFrom}
               onChange={(e) => vm.setAnalyticsFrom(e.target.value)}
               placeholder="2025-01-01"
+              aria-invalid={Boolean(vm.analyticsErr)}
             />
-          </label>
-          <label>
-            To (ISO date)
+          </Field>
+          <Field id="arms-analytics-to" label="To (ISO date)">
             <input
+              id="arms-analytics-to"
               value={vm.analyticsTo}
               onChange={(e) => vm.setAnalyticsTo(e.target.value)}
               placeholder="2026-12-31"
+              aria-invalid={Boolean(vm.analyticsErr)}
             />
-          </label>
-          <label className="checkbox-inline">
+          </Field>
+          <label className="checkbox-inline" htmlFor="arms-analytics-live">
             <input
+              id="arms-analytics-live"
               type="checkbox"
               checked={vm.analyticsLive}
               onChange={(e) => vm.setAnalyticsLive(e.target.checked)}
@@ -82,7 +104,12 @@ export function AnalyticsSection({ vm }: Props) {
           <button type="button" onClick={() => void vm.loadAnalytics()}>
             Load KPI snapshot
           </button>
+          <button type="button" onClick={() => void vm.downloadAnalyticsKpiCsv()}>
+            Download KPI snapshot (CSV)
+          </button>
         </div>
+        {vm.analyticsErr ? <InlineAlert kind="error">{vm.analyticsErr}</InlineAlert> : null}
+        {vm.analyticsMsg ? <InlineAlert kind="success">{vm.analyticsMsg}</InlineAlert> : null}
         {vm.analyticsUpdatedAt && (
           <p className="workshop-meta" data-testid="analytics-last-refresh">
             Last KPI refresh: {new Date(vm.analyticsUpdatedAt).toLocaleString()}
@@ -90,20 +117,38 @@ export function AnalyticsSection({ vm }: Props) {
           </p>
         )}
         {vm.analytics && (
-          <div className="hint" data-testid="analytics-kpi-text">
-            Cycle: {vm.analytics.kpis.meanRepairCycleTimeMinutes} min | Bay util:{' '}
-            {vm.analytics.kpis.bayUtilizationPercentage}% | Stock-out incidence:{' '}
-            {vm.analytics.kpis.partsStockOutIncidenceRate}% | Parts billed (job coverage):{' '}
-            {vm.analytics.kpis.partsBilledJobCoveragePercent ?? 0}% | Invoice turnaround:{' '}
-            {vm.analytics.kpis.invoiceTurnaroundTimeMinutes} min
+          <div className="dashboard-kpi-summary" data-testid="analytics-kpi-text">
+            <span>
+              <strong>Cycle</strong> {vm.analytics.kpis.meanRepairCycleTimeMinutes} min
+            </span>
+            <span>
+              <strong>Bay util</strong> {vm.analytics.kpis.bayUtilizationPercentage}%
+            </span>
+            <span>
+              <strong>Stock-out incidence</strong> {vm.analytics.kpis.partsStockOutIncidenceRate}%
+            </span>
+            <span>
+              <strong>Parts billed (job coverage)</strong>{' '}
+              {vm.analytics.kpis.partsBilledJobCoveragePercent ?? 0}%
+            </span>
+            <span>
+              <strong>Warranty reject %</strong> {vm.analytics.kpis.warrantyClaimRejectionRate}%
+            </span>
+            <span>
+              <strong>Parts issued (job sample)</strong>{' '}
+              {vm.analytics.kpis.partsQuantityIssuedToJobsInSample ?? 0}
+            </span>
+            <span>
+              <strong>Invoice turnaround</strong> {vm.analytics.kpis.invoiceTurnaroundTimeMinutes}{' '}
+              min
+            </span>
             {vm.analytics.query && (
-              <>
-                <br />
+              <span className="grid-span-full">
                 Sample: {vm.analytics.query.jobsConsidered} jobs (limit {vm.analytics.query.limit}, offset{' '}
                 {vm.analytics.query.offset})
                 {vm.analytics.query.from ? ` from ${vm.analytics.query.from}` : ''}
                 {vm.analytics.query.to ? ` to ${vm.analytics.query.to}` : ''}
-              </>
+              </span>
             )}
           </div>
         )}
@@ -117,55 +162,76 @@ export function AnalyticsSection({ vm }: Props) {
           </ul>
         )}
         {primaryTrend.length > 0 && (
-          <div data-testid="analytics-charts" style={{ marginTop: '20px', height: 320 }}>
-            <h3 className="hint">Branch / KPI comparison</h3>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={primaryTrend} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="cycle" name="Cycle (min)" fill="#2563eb" />
-                <Bar dataKey="bay" name="Bay %" fill="#059669" />
-                <Bar dataKey="stockOut" name="Stock-out %" fill="#d97706" />
-                <Bar dataKey="partsBill" name="Parts billed %" fill="#7c3aed" />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="dashboard-chart-card" data-testid="analytics-charts">
+            <h3 className="dashboard-subheading">Branch / KPI comparison</h3>
+            <div className="dashboard-chart-frame">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={primaryTrend} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'var(--accent-bg)' }} />
+                  <Legend />
+                  <Bar
+                    dataKey="cycle"
+                    name="Cycle (min)"
+                    fill={chartColors.cycle}
+                    radius={[8, 8, 2, 2]}
+                  />
+                  <Bar dataKey="bay" name="Bay %" fill={chartColors.bay} radius={[8, 8, 2, 2]} />
+                  <Bar
+                    dataKey="stockOut"
+                    name="Stock-out %"
+                    fill={chartColors.stockOut}
+                    radius={[8, 8, 2, 2]}
+                  />
+                  <Bar
+                    dataKey="partsBill"
+                    name="Parts billed %"
+                    fill={chartColors.partsBill}
+                    radius={[8, 8, 2, 2]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
         {primaryTrend.length > 0 && (
-          <div style={{ marginTop: 24, height: 280 }} data-testid="analytics-line-chart">
-            <h3 className="hint">Trend-style view (same series)</h3>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={primaryTrend} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="stockOut" name="Stock-out %" stroke="#d97706" dot />
-                <Line
-                  type="monotone"
-                  dataKey="partsBill"
-                  name="Parts billed %"
-                  stroke="#7c3aed"
-                  dot
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="dashboard-chart-card" data-testid="analytics-line-chart">
+            <h3 className="dashboard-subheading">Trend view (same KPI series)</h3>
+            <div className="dashboard-chart-frame dashboard-chart-frame--compact">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={primaryTrend} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ stroke: 'var(--accent-border)' }} />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="stockOut"
+                    name="Stock-out %"
+                    stroke={chartColors.stockOut}
+                    strokeWidth={3}
+                    dot={{ r: 4 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="partsBill"
+                    name="Parts billed %"
+                    stroke={chartColors.partsBill}
+                    strokeWidth={3}
+                    dot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
         {vm.analyticsBranches.length > 0 && (
-          <div className="hint">Branch summaries loaded: {vm.analyticsBranches.length}</div>
+          <p className="hint dashboard-meta-line">Branches in comparison: {vm.analyticsBranches.length}</p>
         )}
       </fieldset>
-      {vm.analyticsErr && (
-        <p className="msg error" role="alert">
-          {vm.analyticsErr}
-        </p>
-      )}
-      {vm.analyticsMsg && <p className="msg">{vm.analyticsMsg}</p>}
     </section>
   )
 }

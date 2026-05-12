@@ -7,9 +7,9 @@ import { WORKSHOP_OPS_READ_ROLES } from './workshop-ops.roles';
 import { WorkshopOpsService } from './workshop-ops.service';
 
 function ndjsonStreamIntervalMs(config: ConfigService): number {
-  const raw = config.get<string>('ARMS_NDJSON_STREAM_INTERVAL_MS', '30000');
+  const raw = config.get<string>('ARMS_NDJSON_STREAM_INTERVAL_MS', '15000');
   const n = Number.parseInt(String(raw).trim(), 10);
-  if (!Number.isFinite(n)) return 30000;
+  if (!Number.isFinite(n)) return 15000;
   return Math.min(Math.max(n, 1000), 300_000);
 }
 
@@ -28,6 +28,20 @@ export class WorkshopOpsController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
     return this.workshopOpsService.getDashboard({
+      branchId,
+      auth: req.authContext!,
+      sampleLimit: limit,
+    });
+  }
+
+  @Get('directory')
+  @Roles(...WORKSHOP_OPS_READ_ROLES)
+  workshopDirectory(
+    @Req() req: RequestWithAuth,
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+  ) {
+    return this.workshopOpsService.getWorkshopDirectory({
       branchId,
       auth: req.authContext!,
       sampleLimit: limit,

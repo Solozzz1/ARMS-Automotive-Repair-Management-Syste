@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { armsFetch } from '../../logging/armsFetch'
+import { errorMessageFromApiResponseBody } from '../apiErrors'
+import { showArmsDevAuthNotes } from '../devUi'
 import { ARMS_ROLE_VALUES, type ArmsRole } from '../rbac'
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { formatZodError } from '../validation/helpers'
+import {
+  createArmsUserBodySchema,
+  patchPasswordResetEmailSchema,
+  staffUsersBranchFilterSchema,
+} from '../validation/staffUsers'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
 
 type ArmsUserRow = {
   id: number
@@ -37,17 +47,28 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     setErr(null)
     setBusy(true)
     try {
-      const f = branchFilterRef.current.trim()
+      const branchOk = staffUsersBranchFilterSchema.safeParse(branchFilterRef.current)
+      if (!branchOk.success) {
+        setErr(formatZodError(branchOk.error))
+        return
+      }
+      const f = branchOk.data
       const q = f === '' ? '' : `?branchId=${encodeURIComponent(f)}`
       const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users${q}`, {
         headers: vm.authHeaders,
       })
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       const body = (await res.json()) as ArmsUserRow[]
-      setUsers(Array.isArray(body) ? body : [])
+      const rows = Array.isArray(body) ? body : []
+      const emailMap: Record<number, string> = {}
+      for (const u of rows) {
+        emailMap[u.id] = u.passwordResetEmail ?? ''
+      }
+      setUsers(rows)
+      setEmailEdits(emailMap)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Load failed')
     } finally {
@@ -66,43 +87,33 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     return () => window.clearTimeout(id)
   }, [load])
 
-  useEffect(() => {
-    const m: Record<number, string> = {}
-    for (const u of users) {
-      m[u.id] = u.passwordResetEmail ?? ''
-    }
-    setEmailEdits(m)
-  }, [users])
-
   const createUser = async () => {
     setErr(null)
     setMsg(null)
     if (!canWrite) return
-    const branchId = Number.parseInt(newBranchId, 10)
-    if (!Number.isFinite(branchId) || branchId < 1) {
-      setErr('Branch id must be a positive integer.')
+    const recovery = newPasswordResetEmail.trim()
+    const candidate = {
+      loginId: newLoginId.trim(),
+      password: newPassword,
+      role: newRole,
+      branchId: Number.parseInt(newBranchId, 10),
+      active: true as const,
+      ...(recovery !== '' ? { passwordResetEmail: recovery } : {}),
+    }
+    const parsed = createArmsUserBodySchema.safeParse(candidate)
+    if (!parsed.success) {
+      setErr(formatZodError(parsed.error))
       return
     }
     setBusy(true)
     try {
-      const body: Record<string, unknown> = {
-        loginId: newLoginId.trim(),
-        password: newPassword,
-        role: newRole,
-        branchId,
-        active: true,
-      }
-      const recovery = newPasswordResetEmail.trim()
-      if (recovery !== '') {
-        body.passwordResetEmail = recovery
-      }
       const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users`, {
         method: 'POST',
         headers: vm.authHeaders,
-        body: JSON.stringify(body),
+        body: JSON.stringify(parsed.data),
       })
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg(`Created ${newLoginId.trim()}`)
@@ -129,7 +140,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
         body: JSON.stringify(body),
       })
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg('Updated user')
@@ -155,7 +166,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
         headers: vm.authHeaders,
       })
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg(`Deleted ${loginId}`)
@@ -172,15 +183,22 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     setMsg(null)
     if (!canWrite) return
     const raw = emailEdits[id]?.trim() ?? ''
+    const parsed = patchPasswordResetEmailSchema.safeParse({
+      passwordResetEmail: raw === '' ? null : raw,
+    })
+    if (!parsed.success) {
+      setErr(formatZodError(parsed.error))
+      return
+    }
     setBusy(true)
     try {
       const res = await armsFetch(`${vm.base}/api/v1/auth-access/admin/users/${id}`, {
         method: 'PATCH',
         headers: vm.authHeaders,
-        body: JSON.stringify({ passwordResetEmail: raw === '' ? null : raw }),
+        body: JSON.stringify(parsed.data),
       })
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg('Recovery email updated')
@@ -203,7 +221,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
         { method: 'POST', headers: vm.authHeaders },
       )
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg('Password reset email queued (if SMTP is configured).')
@@ -236,7 +254,7 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
         },
       )
       if (!res.ok) {
-        setErr(`${res.status} ${await res.text()}`)
+        setErr(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
         return
       }
       setMsg(`Temporary password set for ${loginId}`)
@@ -247,27 +265,38 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
     }
   }
 
+  const devNotes = showArmsDevAuthNotes()
+
   return (
-    <section className="intake">
+    <section className="intake dashboard-panel">
       <h2>Staff accounts</h2>
       <p className="hint">
-        Branch admins only see and manage staff in their home branch; system supervisors are org-wide. Set a
-        recovery email so users can use 'Forgot password' on the login page, or use 'Send reset email' / 'Set temp
-        password' here. Outbound mail requires SMTP variables in backend <code>.env</code>. The last active{' '}
-        <code>system_supervisor</code> cannot be deleted.
+        Branch administrators manage users in their home branch; system supervisors have organization-wide visibility.
+        Add a recovery email so people can use Forgot password, or send a reset from here. Email delivery depends on
+        server mail configuration.
       </p>
+      {devNotes && (
+        <details className="auth-dev-details">
+          <summary>Developer notes</summary>
+          <p className="hint">
+            Outbound mail uses SMTP-related variables in backend <code>.env</code>. The last active{' '}
+            <code>system_supervisor</code> account cannot be deleted.
+          </p>
+        </details>
+      )}
 
       <fieldset>
         <legend>Directory</legend>
-        <label className="field">
-          Filter by branch id
+        <Field id="arms-staff-branch-filter" label="Filter by branch id">
           <input
+            id="arms-staff-branch-filter"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
             inputMode="numeric"
             placeholder="Optional; refresh applies. Supervisors: empty = all branches."
+            aria-invalid={Boolean(err)}
           />
-        </label>
+        </Field>
         <div className="actions">
           <button type="button" disabled={busy} onClick={() => void load()}>
             Refresh list
@@ -354,43 +383,61 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
       {canWrite ? (
         <fieldset>
           <legend>Create staff login</legend>
-          <label className="field">
-            Login id
-            <input value={newLoginId} onChange={(e) => setNewLoginId(e.target.value)} autoComplete="off" />
-          </label>
-          <label className="field">
-            Initial password (min 8 chars)
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-          </label>
-          <label className="field">
-            Recovery email (optional)
-            <input
-              type="email"
-              value={newPasswordResetEmail}
-              onChange={(e) => setNewPasswordResetEmail(e.target.value)}
-              autoComplete="off"
-              placeholder="For forgot-password / reset links"
-            />
-          </label>
-          <label className="field">
-            Role
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value as ArmsRole)}>
-              {ARMS_ROLE_VALUES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Branch id
-            <input value={newBranchId} onChange={(e) => setNewBranchId(e.target.value)} inputMode="numeric" />
-          </label>
+          <div className="grid">
+            <Field id="arms-staff-new-login" label="Login id">
+              <input
+                id="arms-staff-new-login"
+                value={newLoginId}
+                onChange={(e) => setNewLoginId(e.target.value)}
+                autoComplete="off"
+                aria-invalid={Boolean(err)}
+              />
+            </Field>
+            <Field id="arms-staff-new-pw" label="Initial password (min 8 chars)">
+              <input
+                id="arms-staff-new-pw"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                aria-invalid={Boolean(err)}
+              />
+            </Field>
+            <Field id="arms-staff-recovery" label="Recovery email (optional)">
+              <input
+                id="arms-staff-recovery"
+                type="email"
+                value={newPasswordResetEmail}
+                onChange={(e) => setNewPasswordResetEmail(e.target.value)}
+                autoComplete="off"
+                placeholder="For forgot-password / reset links"
+                aria-invalid={Boolean(err)}
+              />
+            </Field>
+            <Field id="arms-staff-role" label="Role">
+              <select
+                id="arms-staff-role"
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as ArmsRole)}
+                aria-invalid={Boolean(err)}
+              >
+                {ARMS_ROLE_VALUES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id="arms-staff-branch-id" label="Branch id">
+              <input
+                id="arms-staff-branch-id"
+                value={newBranchId}
+                onChange={(e) => setNewBranchId(e.target.value)}
+                inputMode="numeric"
+                aria-invalid={Boolean(err)}
+              />
+            </Field>
+          </div>
           <div className="actions">
             <button type="button" disabled={busy} onClick={() => void createUser()}>
               Create user
@@ -398,15 +445,14 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
           </div>
         </fieldset>
       ) : (
-        <p className="hint">You can view the directory but not modify accounts with the current role.</p>
+        <p className="hint">
+          You can browse the directory but cannot change accounts with your current role. Ask a branch or system
+          administrator if you need edit access.
+        </p>
       )}
 
-      {err ? (
-        <p className="msg error" role="alert">
-          {err}
-        </p>
-      ) : null}
-      {msg ? <p className="msg">{msg}</p> : null}
+      {err ? <InlineAlert kind="error">{err}</InlineAlert> : null}
+      {msg ? <InlineAlert kind="success">{msg}</InlineAlert> : null}
     </section>
   )
 }

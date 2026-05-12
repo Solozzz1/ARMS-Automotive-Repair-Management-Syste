@@ -1,6 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { completePasswordResetWithToken } from '../arms/authApi'
+import { Field } from '../arms/ui/Field'
+import { InlineAlert } from '../arms/ui/InlineAlert'
+import { formatZodError } from '../arms/validation/helpers'
+import { resetPasswordFormSchema } from '../arms/validation/authForms'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
@@ -19,17 +23,18 @@ export default function ResetPasswordPage() {
       setErr('This link is missing a token. Open the full link from your email.')
       return
     }
-    if (password !== confirm) {
-      setErr('New password and confirmation do not match.')
-      return
-    }
-    if (password.length < 8) {
-      setErr('Password must be at least 8 characters.')
+    const parsed = resetPasswordFormSchema.safeParse({
+      token,
+      newPassword: password,
+      confirmPassword: confirm,
+    })
+    if (!parsed.success) {
+      setErr(formatZodError(parsed.error))
       return
     }
     setBusy(true)
     try {
-      await completePasswordResetWithToken(token, password)
+      await completePasswordResetWithToken(parsed.data.token, parsed.data.newPassword)
       setMsg('Your password was updated. You can sign in with the new password.')
       setPassword('')
       setConfirm('')
@@ -54,35 +59,39 @@ export default function ResetPasswordPage() {
       <section className="intake" aria-label="Reset password form">
         <h2>New credentials</h2>
         {!token ? (
-          <p className="msg error" role="alert">
+          <InlineAlert kind="error">
             No reset token in the URL. Request a new link from the forgot-password page or your administrator.
-          </p>
+          </InlineAlert>
         ) : null}
         <form onSubmit={(e) => void onSubmit(e)}>
           <fieldset>
             <legend>Password</legend>
-            <label className="field">
-              New password (min 8 characters)
+            <div className="grid">
+              <Field id="arms-reset-pw" label="New password (min 8 characters)">
               <input
+                id="arms-reset-pw"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
+                aria-invalid={Boolean(err)}
                 required
                 minLength={8}
               />
-            </label>
-            <label className="field">
-              Confirm new password
+            </Field>
+            <Field id="arms-reset-pw2" label="Confirm new password">
               <input
+                id="arms-reset-pw2"
                 type="password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
+                aria-invalid={Boolean(err)}
                 required
                 minLength={8}
               />
-            </label>
+            </Field>
+            </div>
             <div className="actions">
               <button type="submit" disabled={busy || !token}>
                 {busy ? 'Saving…' : 'Update password'}
@@ -90,16 +99,8 @@ export default function ResetPasswordPage() {
             </div>
           </fieldset>
         </form>
-        {msg ? (
-          <p className="msg" role="status">
-            {msg}
-          </p>
-        ) : null}
-        {err ? (
-          <p className="msg error" role="alert">
-            {err}
-          </p>
-        ) : null}
+        {msg ? <InlineAlert kind="success">{msg}</InlineAlert> : null}
+        {err ? <InlineAlert kind="error">{err}</InlineAlert> : null}
         <p className="hint">
           <Link to="/login">← Sign in</Link>
           {' · '}

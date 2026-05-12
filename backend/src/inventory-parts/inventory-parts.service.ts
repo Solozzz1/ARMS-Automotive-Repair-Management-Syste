@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Like, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
+import { MailService } from '../auth-access/mail.service';
 import {
   assertTransferBranchesInvolved,
   homeBranchId,
@@ -46,6 +47,7 @@ export class InventoryPartsService {
     private readonly transferRepository: Repository<PartTransferRequestEntity>,
     private readonly branchesService: BranchesService,
     private readonly auditGovernanceService: AuditGovernanceService,
+    private readonly mailService: MailService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -159,6 +161,36 @@ export class InventoryPartsService {
         quantityOnHand: row.quantityOnHand,
         reorderLevel: row.reorderLevel,
       }));
+  }
+
+  async sendLowStockDigestEmail(
+    auth: AuthContext,
+    branchId?: number,
+  ): Promise<{ sent: boolean }> {
+    const to = this.configService
+      .get<string>('ARMS_LOW_STOCK_NOTIFY_EMAIL')
+      ?.trim();
+    if (!to) {
+      throw new BadRequestException(
+        'Set ARMS_LOW_STOCK_NOTIFY_EMAIL in .env to receive the digest.',
+      );
+    }
+    const alerts = await this.getLowStockAlerts(auth, branchId);
+    const lines =
+      alerts.length > 0
+        ? alerts.map(
+            (a) =>
+              `${a.partNumber} (${a.partName}) @ ${a.branchCode}: on hand ${a.quantityOnHand}, reorder ${a.reorderLevel}`,
+          )
+        : ['(no SKUs currently match the low-stock criteria)'];
+    const label =
+      branchId != null
+        ? `branch ${branchId}`
+        : isOrgWideReader(auth.role, 'master')
+          ? 'all accessible branches'
+          : `branch ${homeBranchId(auth)}`;
+    await this.mailService.sendLowStockDigest(to, lines, label);
+    return { sent: true };
   }
 
   async createTransferRequest(
@@ -298,6 +330,47 @@ export class InventoryPartsService {
       );
     }
     return qb.getMany();
+  }
+
+  async consumeStockAtBranch(
+    partId: number,
+    branchId: number,
+    quantity: number,
+    auth: AuthContext,
+  ): Promise<BranchPartStockEntity> {
+    if (!(quantity > 0)) {
+      throw new BadRequestException('quantity must be positive');
+    }
+    await this.assertPartExists(partId);
+    const effectiveBranch =
+      resolveQueryBranchId(auth, branchId, 'master') ?? homeBranchId(auth);
+    await this.branchesService.ensureBranchExists(effectiveBranch);
+    const stock = await this.stockRepository.findOne({
+      where: { partId, branchId: effectiveBranch },
+    });
+    if (!stock) {
+      throw new BadRequestException(
+        'No stock row at this branch for the part; add stock first.',
+      );
+    }
+    const onHand = Number(stock.quantityOnHand);
+    if (onHand < quantity) {
+      throw new BadRequestException('Insufficient quantity on hand.');
+    }
+    stock.quantityOnHand = onHand - quantity;
+    const saved = await this.stockRepository.save(stock);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'part_stock_consumed',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `inventory-parts/stock/${saved.id}`,
+      details: JSON.stringify({
+        partId,
+        branchId: effectiveBranch,
+        quantityConsumed: quantity,
+      }),
+    });
+    return this.findStockRow(saved.id);
   }
 
   private async assertPartExists(partId: number): Promise<PartEntity> {

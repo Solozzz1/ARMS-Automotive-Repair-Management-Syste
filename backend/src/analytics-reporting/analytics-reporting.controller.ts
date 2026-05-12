@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  ParseIntPipe,
   Query,
   Req,
   Res,
@@ -16,11 +15,12 @@ import {
   AnalyticsReportingService,
   type AnalyticsKpiQuery,
 } from './analytics-reporting.service';
+import { AnalyticsKpiQueryDto } from './dto/analytics-kpi-query.dto';
 
 function ndjsonStreamIntervalMs(config: ConfigService): number {
-  const raw = config.get<string>('ARMS_NDJSON_STREAM_INTERVAL_MS', '30000');
+  const raw = config.get<string>('ARMS_NDJSON_STREAM_INTERVAL_MS', '15000');
   const n = Number.parseInt(String(raw).trim(), 10);
-  if (!Number.isFinite(n)) return 30000;
+  if (!Number.isFinite(n)) return 15000;
   return Math.min(Math.max(n, 1000), 300_000);
 }
 
@@ -65,16 +65,42 @@ export class AnalyticsReportingController {
 
   @Get('kpis')
   @Roles(...ANALYTICS_READ_ROLES)
-  getKpis(
+  async getKpis(
     @Req() req: RequestWithAuth,
-    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
-    @Query('from') fromRaw?: string,
-    @Query('to') toRaw?: string,
-    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
-    @Query('offset', new ParseIntPipe({ optional: true })) offset?: number,
+    @Query() query: AnalyticsKpiQueryDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    const query = this.buildKpiQuery(branchId, fromRaw, toRaw, limit, offset);
-    return this.analyticsReportingService.getKpis(req.authContext!, query);
+    let q: AnalyticsKpiQuery;
+    try {
+      q = this.buildKpiQuery(
+        query.branchId,
+        query.from,
+        query.to,
+        query.limit,
+        query.offset,
+      );
+    } catch (e) {
+      if (e instanceof BadRequestException) {
+        res.status(400).json({ statusCode: 400, message: e.message });
+        return;
+      }
+      throw e;
+    }
+    const fmt = (query.format ?? 'json').toLowerCase();
+    if (fmt === 'csv') {
+      const csv = await this.analyticsReportingService.buildKpisCsv(
+        req.authContext!,
+        q,
+      );
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="arms-kpis-snapshot.csv"',
+      );
+      res.send(csv);
+      return;
+    }
+    return this.analyticsReportingService.getKpis(req.authContext!, q);
   }
 
   @Get('kpis/stream')
@@ -82,16 +108,18 @@ export class AnalyticsReportingController {
   streamKpis(
     @Req() req: RequestWithAuth,
     @Res({ passthrough: false }) res: Response,
-    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
-    @Query('from') fromRaw?: string,
-    @Query('to') toRaw?: string,
-    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
-    @Query('offset', new ParseIntPipe({ optional: true })) offset?: number,
+    @Query() query: AnalyticsKpiQueryDto,
   ): void {
     const auth = req.authContext!;
-    let query: AnalyticsKpiQuery;
+    let kpiQuery: AnalyticsKpiQuery;
     try {
-      query = this.buildKpiQuery(branchId, fromRaw, toRaw, limit, offset);
+      kpiQuery = this.buildKpiQuery(
+        query.branchId,
+        query.from,
+        query.to,
+        query.limit,
+        query.offset,
+      );
     } catch (e) {
       if (e instanceof BadRequestException) {
         res.status(400).json({ statusCode: 400, message: e.message });
@@ -124,7 +152,7 @@ export class AnalyticsReportingController {
       try {
         const payload = await this.analyticsReportingService.getKpis(
           auth,
-          query,
+          kpiQuery,
         );
         safeWrite(`${JSON.stringify({ type: 'analytics', payload })}\n`);
       } catch (e) {

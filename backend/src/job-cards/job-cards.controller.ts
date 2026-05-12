@@ -5,11 +5,11 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
+import { ParsePositiveIntPipe } from '../common/pipes/parse-positive-int.pipe';
 import { Roles } from '../auth-access/roles.decorator';
 import type { RequestWithAuth } from '../auth-access/request-with-auth';
 import { AddJobCardNoteDto } from './dto/add-job-card-note.dto';
@@ -17,11 +17,14 @@ import { AssignJobCardDto } from './dto/assign-job-card.dto';
 import { CreateJobCardDto } from './dto/create-job-card.dto';
 import { TransitionJobCardDto } from './dto/transition-job-card.dto';
 import {
+  JOB_CARD_PART_ISSUE_ROLES,
   JOB_CARD_READ_ROLES,
   JOB_CARD_TRANSITION_ROLES,
   JOB_CARD_WRITE_ROLES,
 } from './job-card.roles';
 import { JobCardsService } from './job-cards.service';
+import { RequiredSearchQQueryDto } from '../common/dto/text-search.query.dto';
+import { CreateJobPartIssueDto } from './dto/create-job-part-issue.dto';
 
 @Controller({ path: 'job-cards', version: '1' })
 export class JobCardsController {
@@ -36,14 +39,14 @@ export class JobCardsController {
 
   @Get('search')
   @Roles(...JOB_CARD_READ_ROLES)
-  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
-    return this.jobCardsService.search(q ?? '', req.authContext!);
+  search(@Query() query: RequiredSearchQQueryDto, @Req() req: RequestWithAuth) {
+    return this.jobCardsService.search(query.q, req.authContext!);
   }
 
   @Get('customer/:customerId')
   @Roles(...JOB_CARD_READ_ROLES)
   findByCustomer(
-    @Param('customerId', ParseIntPipe) customerId: number,
+    @Param('customerId', ParsePositiveIntPipe) customerId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.jobCardsService.findByCustomer(customerId, req.authContext!);
@@ -52,7 +55,7 @@ export class JobCardsController {
   @Get('vehicle/:vehicleId')
   @Roles(...JOB_CARD_READ_ROLES)
   findByVehicle(
-    @Param('vehicleId', ParseIntPipe) vehicleId: number,
+    @Param('vehicleId', ParsePositiveIntPipe) vehicleId: number,
     @Req() req: RequestWithAuth,
   ) {
     return this.jobCardsService.findByVehicle(vehicleId, req.authContext!);
@@ -61,7 +64,7 @@ export class JobCardsController {
   @Post(':id/assign')
   @Roles(...JOB_CARD_WRITE_ROLES)
   assign(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Body() dto: AssignJobCardDto,
     @Req() req: RequestWithAuth,
   ) {
@@ -71,7 +74,7 @@ export class JobCardsController {
   @Post(':id/transition')
   @Roles(...JOB_CARD_TRANSITION_ROLES)
   transition(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Body() dto: TransitionJobCardDto,
     @Req() req: RequestWithAuth,
   ) {
@@ -81,16 +84,36 @@ export class JobCardsController {
   @Post(':id/notes')
   @Roles(...JOB_CARD_TRANSITION_ROLES)
   addNote(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParsePositiveIntPipe) id: number,
     @Body() dto: AddJobCardNoteDto,
     @Req() req: RequestWithAuth,
   ) {
     return this.jobCardsService.addNote(id, dto, req.authContext!);
   }
 
+  @Get(':id/part-issues')
+  @Roles(...JOB_CARD_READ_ROLES)
+  listPartIssues(
+    @Param('id', ParsePositiveIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.jobCardsService.listJobPartIssues(id, req.authContext!);
+  }
+
+  @Post(':id/part-issues')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(...JOB_CARD_PART_ISSUE_ROLES)
+  createPartIssue(
+    @Param('id', ParsePositiveIntPipe) id: number,
+    @Body() dto: CreateJobPartIssueDto,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.jobCardsService.createJobPartIssue(id, dto, req.authContext!);
+  }
+
   @Get(':id')
   @Roles(...JOB_CARD_READ_ROLES)
-  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: RequestWithAuth) {
+  findOne(@Param('id', ParsePositiveIntPipe) id: number, @Req() req: RequestWithAuth) {
     return this.jobCardsService.findOne(id, req.authContext!);
   }
 }

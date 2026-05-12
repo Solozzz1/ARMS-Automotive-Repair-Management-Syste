@@ -6,14 +6,15 @@ import { BillingWarrantyController } from './billing-warranty.controller';
 import { BillingWarrantyService } from './billing-warranty.service';
 import { InvoiceEntity } from './entities/invoice.entity';
 import { InvoiceLineItemEntity } from './entities/invoice-line-item.entity';
+import { WarrantyClaimEntity } from './entities/warranty-claim.entity';
 import { WarrantyPackageEntity } from './entities/warranty-package.entity';
-
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       InvoiceEntity,
       InvoiceLineItemEntity,
       WarrantyPackageEntity,
+      WarrantyClaimEntity,
     ]),
     JobCardsModule,
     AuditGovernanceModule,

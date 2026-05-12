@@ -1,11 +1,28 @@
 import { useState } from 'react'
 import { changeOwnPassword } from '../authApi'
+import { showArmsDevAuthNotes } from '../devUi'
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
+import { formatZodError } from '../validation/helpers'
+import { changePasswordSchema } from '../validation/authForms'
 
 type Props = { vm: ArmsAppViewModel }
 
+function DevConnectionHint() {
+  return (
+    <p className="hint">
+      JWT session from sign-in is preferred. Legacy API key + RBAC headers apply only when{' '}
+      <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code>, <code>VITE_ARMS_API_KEY</code> is set,
+      and no bearer token is active. For local API routing, use <code>VITE_API_BASE_URL</code> or
+      Vite proxy target <code>VITE_DEV_PROXY_TARGET</code>.
+    </p>
+  )
+}
+
 export function AuthSessionBar({ vm }: Props) {
-  const signedIn = Boolean(vm.accessToken.trim())
+  const jwtSignedIn = Boolean(vm.accessToken.trim())
+  const legacyOnly = vm.canUseAuthenticatedApi && !jwtSignedIn
   const [currentPw, setCurrentPw] = useState('')
   const [newPw, setNewPw] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
@@ -16,17 +33,18 @@ export function AuthSessionBar({ vm }: Props) {
   async function submitChangePassword() {
     setPwdErr(null)
     setPwdMsg(null)
-    if (newPw.length < 8) {
-      setPwdErr('New password must be at least 8 characters.')
-      return
-    }
-    if (newPw !== confirmPw) {
-      setPwdErr('New password and confirmation do not match.')
+    const parsed = changePasswordSchema.safeParse({
+      currentPassword: currentPw,
+      newPassword: newPw,
+      confirmNewPassword: confirmPw,
+    })
+    if (!parsed.success) {
+      setPwdErr(formatZodError(parsed.error))
       return
     }
     setPwdBusy(true)
     try {
-      await changeOwnPassword(vm.authHeaders, currentPw, newPw)
+      await changeOwnPassword(vm.authHeaders, parsed.data.currentPassword, parsed.data.newPassword)
       setPwdMsg('Password updated. Existing sessions stay valid until tokens expire.')
       setCurrentPw('')
       setNewPw('')
@@ -38,42 +56,57 @@ export function AuthSessionBar({ vm }: Props) {
     }
   }
 
+  const heading = jwtSignedIn ? 'Your account' : legacyOnly ? 'Your connection' : 'Sign in'
+  const showDevHint = showArmsDevAuthNotes()
+
   return (
-    <section className="intake" aria-label="Authentication">
-      <h2>Sign in</h2>
-      <p className="hint">
-        JWT session from sign-in is preferred. Legacy API key + RBAC headers apply only when{' '}
-        <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code>, <code>VITE_ARMS_API_KEY</code> is set,
-        and no bearer token is active. For local API routing, use <code>VITE_API_BASE_URL</code> or
-        Vite proxy target <code>VITE_DEV_PROXY_TARGET</code>.
-      </p>
-      {signedIn && vm.sessionUser && (
+    <section className="intake dashboard-panel" aria-label="Authentication">
+      <h2>{heading}</h2>
+      {legacyOnly && (
+        <p className="hint">
+          You are connected using API key authentication from the SPA environment. Sign in below for
+          a password-based session (recommended).
+        </p>
+      )}
+      {!jwtSignedIn && !legacyOnly && (
+        <p className="hint">Sign in to use your account and unlock role-based features.</p>
+      )}
+      {showDevHint && !jwtSignedIn && !legacyOnly && <DevConnectionHint />}
+      {jwtSignedIn && showDevHint && (
+        <details className="auth-dev-details">
+          <summary>Developer: connection and env notes</summary>
+          <DevConnectionHint />
+        </details>
+      )}
+      {jwtSignedIn && vm.sessionUser && (
         <p className="hint">
           Signed in as <strong>{vm.sessionUser.userId}</strong> ({vm.sessionUser.role}, branch{' '}
           {vm.sessionUser.branchId}).
         </p>
       )}
-      {!signedIn && (
+      {!jwtSignedIn && (
         <fieldset>
           <legend>Credentials</legend>
           <div className="grid">
-            <label>
-              Login id
+            <Field id="arms-dash-login-id" label="Login id">
               <input
+                id="arms-dash-login-id"
                 value={vm.loginIdInput}
                 onChange={(e) => vm.setLoginIdInput(e.target.value)}
                 autoComplete="username"
+                aria-invalid={Boolean(vm.authErr)}
               />
-            </label>
-            <label>
-              Password
+            </Field>
+            <Field id="arms-dash-login-pw" label="Password">
               <input
+                id="arms-dash-login-pw"
                 type="password"
                 value={vm.loginPasswordInput}
                 onChange={(e) => vm.setLoginPasswordInput(e.target.value)}
                 autoComplete="current-password"
+                aria-invalid={Boolean(vm.authErr)}
               />
-            </label>
+            </Field>
           </div>
           <div className="actions">
             <button
@@ -86,42 +119,51 @@ export function AuthSessionBar({ vm }: Props) {
           </div>
         </fieldset>
       )}
-      {signedIn && (
+      {legacyOnly && showDevHint && (
+        <details className="auth-dev-details">
+          <summary>Developer: API key / proxy configuration</summary>
+          <DevConnectionHint />
+        </details>
+      )}
+      {jwtSignedIn && (
         <>
           <fieldset>
             <legend>Change password (self-service)</legend>
             <p className="hint">
-              For any staff role: enter your current password and a new one (min 8 characters). This does not
-              sign you out.
+              Enter your current password and a new one (minimum 8 characters). You stay signed in
+              after a successful change.
             </p>
             <div className="grid">
-              <label>
-                Current password
+              <Field id="arms-dash-cur-pw" label="Current password">
                 <input
+                  id="arms-dash-cur-pw"
                   type="password"
                   value={currentPw}
                   onChange={(e) => setCurrentPw(e.target.value)}
                   autoComplete="current-password"
+                  aria-invalid={Boolean(pwdErr)}
                 />
-              </label>
-              <label>
-                New password
+              </Field>
+              <Field id="arms-dash-new-pw" label="New password">
                 <input
+                  id="arms-dash-new-pw"
                   type="password"
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
                   autoComplete="new-password"
+                  aria-invalid={Boolean(pwdErr)}
                 />
-              </label>
-              <label>
-                Confirm new password
+              </Field>
+              <Field id="arms-dash-confirm-pw" label="Confirm new password">
                 <input
+                  id="arms-dash-confirm-pw"
                   type="password"
                   value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)}
                   autoComplete="new-password"
+                  aria-invalid={Boolean(pwdErr)}
                 />
-              </label>
+              </Field>
             </div>
             <div className="actions">
               <button type="button" disabled={pwdBusy} onClick={() => void submitChangePassword()}>
@@ -136,17 +178,16 @@ export function AuthSessionBar({ vm }: Props) {
           </div>
         </>
       )}
-      {pwdErr && (
-        <p className="msg error" role="alert">
-          {pwdErr}
-        </p>
+      {legacyOnly && (
+        <div className="actions">
+          <button type="button" onClick={() => vm.logout()}>
+            Leave session
+          </button>
+        </div>
       )}
-      {pwdMsg && <p className="msg">{pwdMsg}</p>}
-      {vm.authErr && (
-        <p className="msg error" role="alert">
-          {vm.authErr}
-        </p>
-      )}
+      {pwdErr ? <InlineAlert kind="error">{pwdErr}</InlineAlert> : null}
+      {pwdMsg ? <InlineAlert kind="success">{pwdMsg}</InlineAlert> : null}
+      {vm.authErr ? <InlineAlert kind="error">{vm.authErr}</InlineAlert> : null}
     </section>
   )
 }

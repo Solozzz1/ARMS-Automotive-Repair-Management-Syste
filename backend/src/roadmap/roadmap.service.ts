@@ -21,23 +21,23 @@ export class RoadmapService {
       {
         module: 'customer-vehicle',
         sprintWindow: 'S3-S4',
-        status: 'in_progress',
+        status: 'baseline_ready',
         notes:
-          'Branches, customers, and vehicles CRUD with validation, search, and cross-branch profile API are implemented; full service history ties to job-cards next.',
+          'Branches, customers, vehicles CRUD, search, cross-branch profile, and service history (all branches when touchpoint RBAC passes) with job timeline and billing-gated invoice rows.',
       },
       {
         module: 'job-cards',
         sprintWindow: 'S4-S7',
-        status: 'in_progress',
+        status: 'baseline_ready',
         notes:
-          'Job card create/assign/transition endpoints and state machine rules are implemented with status history and audit events.',
+          'Job card create/assign/transition endpoints, state machine, status history, audit events, and parts issue to job with branch stock consumption.',
       },
       {
         module: 'workshop-ops',
         sprintWindow: 'S4-S7',
-        status: 'in_progress',
+        status: 'baseline_ready',
         notes:
-          'Workshop dashboard endpoint provides active queue, status counts, bay utilization, and technician workload.',
+          'Workshop dashboard (queue, bays, technician workload), NDJSON stream, and directory endpoint for technician/bay pick-list hints.',
       },
       {
         module: 'inventory-parts',
@@ -49,16 +49,16 @@ export class RoadmapService {
       {
         module: 'billing-warranty',
         sprintWindow: 'S8-S11',
-        status: 'in_progress',
+        status: 'baseline_ready',
         notes:
-          'Invoice generation from completed job cards, line-item rollup, and warranty evidence packages with audit metadata are implemented; deeper automation can extend pricing rules.',
+          'Invoice generation from completed job cards, HTML/PDF documents, warranty evidence packs, warranty claim workflow (submit, review, approve/reject with audit), and claim fields on warranty documents.',
       },
       {
         module: 'analytics-reporting',
         sprintWindow: 'S10-S12',
-        status: 'in_progress',
+        status: 'baseline_ready',
         notes:
-          'KPI endpoint and branch summary reporting are implemented for cycle time, utilization, stock incidence, billing turnaround, and role adoption baselines.',
+          'KPI endpoint with documented metricDefinitions, CSV export, NDJSON stream, warranty claim rejection rate from resolved claims, job part issue quantity in sample, branch summaries, and role adoption proxy from audit.',
       },
       {
         module: 'audit-governance',

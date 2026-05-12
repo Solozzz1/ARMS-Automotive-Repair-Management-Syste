@@ -25,6 +25,43 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## ARMS local development: ports and the frontend
+
+The API reads `PORT` from `backend/.env` (see `backend/.env.example`; default **3000**). Local **`backend/.env.example`** sets **`PORT_AUTO_INCREMENT=false`** so the API stays on `PORT` and matches the Vite dev proxy. If you enable `PORT_AUTO_INCREMENT`, Nest may bind to **3001+**; then set **`VITE_DEV_PROXY_TARGET`** in `frontend/.env` to that origin, or rely on [`frontend/vite.config.ts`](../frontend/vite.config.ts) reading `PORT` from `backend/.env` when `VITE_DEV_PROXY_TARGET` is unset.
+
+**Recommended:** from the **repository root**, run **`npm run dev`** — it forces `PORT=3000`, disables port auto-increment for that process, and sets `VITE_DEV_PROXY_TARGET=http://127.0.0.1:3000` for Vite so the proxy cannot drift.
+
+If the API is not on the proxy target, set `VITE_DEV_PROXY_TARGET` (or `VITE_API_BASE_URL` when not using the proxy) in `frontend/.env` to the same origin the browser must reach.
+
+### Free default dev ports (3000 and 3001)
+
+Before starting the backend again, you can stop whatever is listening on **3000** and **3001** (typical when an old Nest instance is still running or auto-increment left a listener behind):
+
+```bash
+npm run free-ports
+```
+
+Optional explicit ports (run from **`backend`**, or use the same path from repo root):
+
+```bash
+cd backend
+node ./scripts/free-dev-ports.js 3000 3001 3002
+```
+
+From **`frontend`** you can run the same behavior without changing directory:
+
+```bash
+npm run free-ports -- 3000 3001 3002
+```
+
+On Windows this parses `netstat -ano`; on macOS and Linux it uses `lsof`. It sends **SIGKILL** to matching processes, so only use it when you intend to stop those listeners (often stray `node` processes). It does not stop processes only using other ports (for example Vite on **5173**).
+
+After the API is listening on the same origin Vite proxies to (default **http://127.0.0.1:3000** from `frontend/vite.config.ts` when `VITE_DEV_PROXY_TARGET` is unset and `PORT` in `backend/.env` is 3000), the SPA works without extra `frontend/.env` changes.
+
+### SQLite database file (single-node)
+
+ARMS uses a single SQLite file (`SQLITE_PATH` in `.env`, default under `backend/`). Treat the API as **one active writer** per database file: avoid running multiple API processes against the same path, and schedule **file-level backups** (copy the `.sqlite` file while traffic is quiesced or use your platform snapshotting) before upgrades. Horizontal scaling would require a different database driver and is out of scope for the current SQLite-only constraint.
+
 ## Project setup
 
 ```bash

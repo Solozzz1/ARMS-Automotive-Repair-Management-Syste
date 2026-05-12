@@ -105,6 +105,14 @@ describe('Traceability objectives (e2e)', () => {
     expect(dash.body.bayUtilization?.perBay).toBeDefined();
     expect(Array.isArray(dash.body.technicianWorkload)).toBe(true);
     expect(dash.body.statusCounts).toBeDefined();
+    const dir = await request(app.getHttpServer())
+      .get('/api/v1/workshop-ops/directory')
+      .set(auth())
+      .query({ branchId: 1, limit: 150 })
+      .expect(200);
+    expect(Array.isArray(dir.body.technicianIdsRecent)).toBe(true);
+    expect(Array.isArray(dir.body.bayOptions)).toBe(true);
+    expect(dir.body.bayCapacity).toBeGreaterThan(0);
   });
 
   it('Obj3: low-stock alerts and transfers list', async () => {
@@ -174,6 +182,25 @@ describe('Traceability objectives (e2e)', () => {
       .set(auth('finance', 'trace-fin'))
       .expect(200);
     expect(pdfWar.headers['content-type']).toMatch(/pdf/i);
+
+    const claimRes = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-packs/${packId}/claims`)
+      .set(auth('finance', 'trace-fin'))
+      .expect(201);
+    const claimId = claimRes.body.id as number;
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-claims/${claimId}/transition`)
+      .set(auth('service_manager', 'trace-mgr'))
+      .send({ toStatus: 'under_review' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-claims/${claimId}/transition`)
+      .set(auth('finance', 'trace-fin'))
+      .send({
+        toStatus: 'rejected',
+        rejectionReason: 'E2E traceability rejection sample.',
+      })
+      .expect(200);
   });
 
   it('Obj5: analytics KPIs with filters and parts metrics', async () => {
@@ -183,6 +210,7 @@ describe('Traceability objectives (e2e)', () => {
       .set(auth('executive', 'trace-exec'))
       .expect(200);
     expect(res.body.kpis.partsBilledJobCoveragePercent).toBeDefined();
+    expect(typeof res.body.kpis.warrantyClaimRejectionRate).toBe('number');
     expect(res.body.metricDefinitions).toBeDefined();
     expect(res.body.query?.limit).toBe(50);
   });

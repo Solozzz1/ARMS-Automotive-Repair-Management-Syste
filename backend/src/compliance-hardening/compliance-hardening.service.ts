@@ -140,7 +140,7 @@ export class ComplianceHardeningService {
   async getReleaseGateEvidence() {
     const migrationCount = await this.safeMigrationCount();
     const expectedMigrations = parseInt(
-      this.config.get<string>('COMPLIANCE_EXPECTED_MIGRATION_COUNT') ?? '8',
+      this.config.get<string>('COMPLIANCE_EXPECTED_MIGRATION_COUNT') ?? '10',
       10,
     );
     const threatSignoff = parseSignoff(

@@ -5,9 +5,11 @@ import { In, Repository } from 'typeorm';
 import { AuditEventEntity } from '../audit-governance/audit-event.entity';
 import { BranchEntity } from '../customer-vehicle/entities/branch.entity';
 import { InvoiceEntity } from '../billing-warranty/entities/invoice.entity';
+import { WarrantyClaimEntity } from '../billing-warranty/entities/warranty-claim.entity';
 import { WarrantyPackageEntity } from '../billing-warranty/entities/warranty-package.entity';
 import { BranchPartStockEntity } from '../inventory-parts/entities/branch-part-stock.entity';
 import { JobCardEntity } from '../job-cards/entities/job-card.entity';
+import { JobPartIssueEntity } from '../job-cards/entities/job-part-issue.entity';
 import {
   homeBranchId,
   isOrgWideReader,
@@ -28,12 +30,16 @@ export class AnalyticsReportingService {
   constructor(
     @InjectRepository(JobCardEntity)
     private readonly jobCardRepository: Repository<JobCardEntity>,
+    @InjectRepository(JobPartIssueEntity)
+    private readonly jobPartIssueRepository: Repository<JobPartIssueEntity>,
     @InjectRepository(InvoiceEntity)
     private readonly invoiceRepository: Repository<InvoiceEntity>,
     @InjectRepository(BranchPartStockEntity)
     private readonly stockRepository: Repository<BranchPartStockEntity>,
     @InjectRepository(WarrantyPackageEntity)
     private readonly warrantyRepository: Repository<WarrantyPackageEntity>,
+    @InjectRepository(WarrantyClaimEntity)
+    private readonly warrantyClaimRepository: Repository<WarrantyClaimEntity>,
     @InjectRepository(AuditEventEntity)
     private readonly auditRepository: Repository<AuditEventEntity>,
     @InjectRepository(BranchEntity)
@@ -197,7 +203,44 @@ export class AnalyticsReportingService {
         )
       : 0;
 
-    const warrantyClaimRejectionRate = 0;
+    const wClaimQb = this.warrantyClaimRepository
+      .createQueryBuilder('wc')
+      .innerJoin('wc.warrantyPackage', 'wp')
+      .innerJoin('wp.invoice', 'inv')
+      .where('wc.status IN (:...st)', { st: ['approved', 'rejected'] })
+      .andWhere('wc.resolvedAt IS NOT NULL');
+    if (effectiveBranch != null) {
+      wClaimQb.andWhere('inv.branchId = :bid', { bid: effectiveBranch });
+    }
+    if (from) {
+      wClaimQb.andWhere('wc.resolvedAt >= :from', { from });
+    }
+    if (to) {
+      wClaimQb.andWhere('wc.resolvedAt <= :to', { to });
+    }
+    const resolvedClaims = await wClaimQb.getMany();
+    const rejectedClaims = resolvedClaims.filter((c) => c.status === 'rejected')
+      .length;
+    const warrantyClaimRejectionRate =
+      resolvedClaims.length > 0
+        ? Number(
+            ((rejectedClaims / resolvedClaims.length) * 100).toFixed(2),
+          )
+        : 0;
+
+    const jobIdsInSample = jobCards.map((j) => j.id);
+    let partsQuantityIssuedToJobsInSample = 0;
+    if (jobIdsInSample.length > 0) {
+      const raw = await this.jobPartIssueRepository
+        .createQueryBuilder('jpi')
+        .select('COALESCE(SUM(jpi.quantity), 0)', 'sum')
+        .where('jpi.jobCardId IN (:...jobIds)', { jobIds: jobIdsInSample })
+        .getRawOne<{ sum: string | null }>();
+      partsQuantityIssuedToJobsInSample = raw?.sum
+        ? Number.parseFloat(String(raw.sum))
+        : 0;
+    }
+
     const fleetBillingConsolidationCycleTimeMinutes =
       invoiceTurnaroundTimeMinutes;
 
@@ -229,16 +272,31 @@ export class AnalyticsReportingService {
         bayUtilizationPercentage,
         partsStockOutIncidenceRate,
         partsBilledJobCoveragePercent,
+        partsQuantityIssuedToJobsInSample,
         warrantyClaimRejectionRate,
         invoiceTurnaroundTimeMinutes,
         fleetBillingConsolidationCycleTimeMinutes,
         userAdoptionByRole,
       },
       metricDefinitions: {
+        meanRepairCycleTimeMinutes:
+          'Average minutes from job card creation to completion for completed jobs in the sample.',
+        bayUtilizationPercentage:
+          'Share of configured workshop bays (WORKSHOP_BAY_CAPACITY) occupied by active job cards in the sample (unique bay numbers).',
         partsStockOutIncidenceRate:
           'Share of stock SKUs in the sample at or below reorder level (inventory stock-out risk).',
         partsBilledJobCoveragePercent:
           'Share of completed jobs in the sample whose issued invoice includes a parts line with positive total (billing-based parts usage proxy).',
+        partsQuantityIssuedToJobsInSample:
+          'Sum of quantities from job part issues linked to job cards in the current job sample (warehouse-issued parts to open work).',
+        warrantyClaimRejectionRate:
+          'Share of resolved warranty claims (approved or rejected) that were rejected, within the date filter on resolution time.',
+        invoiceTurnaroundTimeMinutes:
+          'Average minutes from linked job completion to invoice issue for invoices in the sample.',
+        fleetBillingConsolidationCycleTimeMinutes:
+          'Currently mirrors invoice turnaround (placeholder for fleet consolidation cycle).',
+        userAdoptionByRole:
+          'Distinct actor user ids per role in the recent audit sample (adoption proxy, not DAU).',
       },
       query: {
         from: from?.toISOString() ?? null,
@@ -255,6 +313,58 @@ export class AnalyticsReportingService {
         warrantyPacksGenerated: warrantyPacks.length,
       },
     };
+  }
+
+  async buildKpisCsv(
+    auth: AuthContext,
+    query: AnalyticsKpiQuery,
+  ): Promise<string> {
+    const payload = await this.getKpis(auth, query);
+    const esc = (v: unknown) => {
+      const s = v == null ? '' : String(v);
+      if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const { kpis, branchId, query: qmeta, snapshot } = payload;
+    const rows: string[][] = [
+      ['metric', 'value'],
+      ['branchId', String(branchId ?? '')],
+      ['from', qmeta.from ?? ''],
+      ['to', qmeta.to ?? ''],
+      ['limit', String(qmeta.limit)],
+      ['offset', String(qmeta.offset)],
+      ['jobsConsidered', String(qmeta.jobsConsidered)],
+      ['meanRepairCycleTimeMinutes', String(kpis.meanRepairCycleTimeMinutes)],
+      ['bayUtilizationPercentage', String(kpis.bayUtilizationPercentage)],
+      ['partsStockOutIncidenceRate', String(kpis.partsStockOutIncidenceRate)],
+      ['partsBilledJobCoveragePercent', String(kpis.partsBilledJobCoveragePercent)],
+      [
+        'partsQuantityIssuedToJobsInSample',
+        String(kpis.partsQuantityIssuedToJobsInSample),
+      ],
+      ['warrantyClaimRejectionRate', String(kpis.warrantyClaimRejectionRate)],
+      [
+        'invoiceTurnaroundTimeMinutes',
+        String(kpis.invoiceTurnaroundTimeMinutes),
+      ],
+      [
+        'fleetBillingConsolidationCycleTimeMinutes',
+        String(kpis.fleetBillingConsolidationCycleTimeMinutes),
+      ],
+      ['snapshot_completedJobs', String(snapshot.completedJobs)],
+      ['snapshot_activeJobs', String(snapshot.activeJobs)],
+      ['snapshot_lowStockItems', String(snapshot.lowStockItems)],
+      ['snapshot_invoicesIssued', String(snapshot.invoicesIssued)],
+      [
+        'snapshot_warrantyPacksGenerated',
+        String(snapshot.warrantyPacksGenerated),
+      ],
+      [
+        'userAdoptionByRole_json',
+        JSON.stringify(kpis.userAdoptionByRole ?? {}),
+      ],
+    ];
+    return rows.map((r) => r.map(esc).join(',')).join('\n');
   }
 
   async getBranchSummary(auth: AuthContext) {

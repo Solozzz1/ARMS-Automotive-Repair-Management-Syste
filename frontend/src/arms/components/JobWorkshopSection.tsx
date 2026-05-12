@@ -1,4 +1,6 @@
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
 
 type Props = { vm: ArmsAppViewModel }
 
@@ -6,34 +8,54 @@ type ExtendedProps = Props & { canWrite: boolean; canTransition: boolean }
 
 export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProps) {
   return (
-    <section className="intake">
-      <h2>Job cards and workshop ops (Sprint 4)</h2>
-      <p className="hint">Flow: create job card, assign technician and bay, then transition to in-progress.</p>
+    <section className="intake dashboard-panel workshop-module">
+      <h2>Job cards and workshop</h2>
+      <p className="hint">
+        Open or create a job card, assign a technician and bay when you have access, then move eligible jobs to in
+        progress.
+      </p>
       {canWrite ? (
         <fieldset>
           <legend>Create job card</legend>
           <div className="grid">
-            <label>
-              Customer id
-              <input value={vm.lastCustomerId} onChange={(e) => vm.setLastCustomerId(e.target.value)} />
-            </label>
-            <label>
-              Vehicle plate (existing)
-              <input value={vm.plate} onChange={(e) => vm.setPlate(e.target.value)} />
-            </label>
-            <label>
-              Priority
-              <select value={vm.jobPriority} onChange={(e) => vm.setJobPriority(e.target.value)}>
+            <Field id="arms-job-cust-id" label="Customer id">
+              <input
+                id="arms-job-cust-id"
+                value={vm.lastCustomerId}
+                onChange={(e) => vm.setLastCustomerId(e.target.value)}
+                inputMode="numeric"
+                aria-invalid={Boolean(vm.jobCardErr)}
+              />
+            </Field>
+            <Field id="arms-job-plate" label="Vehicle plate (existing)">
+              <input
+                id="arms-job-plate"
+                value={vm.plate}
+                onChange={(e) => vm.setPlate(e.target.value)}
+                aria-invalid={Boolean(vm.jobCardErr)}
+              />
+            </Field>
+            <Field id="arms-job-priority" label="Priority">
+              <select
+                id="arms-job-priority"
+                value={vm.jobPriority}
+                onChange={(e) => vm.setJobPriority(e.target.value)}
+                aria-invalid={Boolean(vm.jobCardErr)}
+              >
                 <option value="low">low</option>
                 <option value="normal">normal</option>
                 <option value="high">high</option>
                 <option value="critical">critical</option>
               </select>
-            </label>
-            <label>
-              Complaint
-              <input value={vm.complaint} onChange={(e) => vm.setComplaint(e.target.value)} />
-            </label>
+            </Field>
+            <Field id="arms-job-complaint" label="Complaint">
+              <input
+                id="arms-job-complaint"
+                value={vm.complaint}
+                onChange={(e) => vm.setComplaint(e.target.value)}
+                aria-invalid={Boolean(vm.jobCardErr)}
+              />
+            </Field>
           </div>
           <div className="actions">
             <button type="button" onClick={() => void vm.createJobCard()}>
@@ -42,50 +64,100 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           </div>
         </fieldset>
       ) : (
-        <p className="hint">Your role can view workshop queues and cards, but cannot create job cards.</p>
+        <p className="hint">
+          You can view workshop queues and job cards but cannot create new cards. Ask a service advisor or manager if
+          you need that ability.
+        </p>
       )}
 
       <fieldset>
         <legend>Assign and start</legend>
+        {vm.workshopDirectory ? (
+          <datalist id="arms-tech-datalist">
+            {vm.workshopDirectory.technicianIdsRecent.map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+        ) : null}
+        {vm.workshopDirectory ? (
+          <datalist id="arms-bay-datalist">
+            {vm.workshopDirectory.bayOptions.map((o) => (
+              <option key={o.value} value={o.value} label={o.label} />
+            ))}
+          </datalist>
+        ) : null}
         <div className="grid">
-          <label>
-            Job card id
-            <input value={vm.jobCardId} onChange={(e) => vm.setJobCardId(e.target.value)} />
-          </label>
-          <label>
-            Technician id
-            <input value={vm.technicianId} onChange={(e) => vm.setTechnicianId(e.target.value)} />
-          </label>
-          <label>
-            Bay number
-            <input value={vm.bayNumber} onChange={(e) => vm.setBayNumber(e.target.value)} />
-          </label>
+          <Field id="arms-job-card-id" label="Job card id">
+            <input
+              id="arms-job-card-id"
+              value={vm.jobCardId}
+              onChange={(e) => vm.setJobCardId(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
+          <Field id="arms-job-tech" label="Technician id">
+            <input
+              id="arms-job-tech"
+              list={vm.workshopDirectory ? 'arms-tech-datalist' : undefined}
+              value={vm.technicianId}
+              onChange={(e) => vm.setTechnicianId(e.target.value)}
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
+          <Field id="arms-job-bay" label="Bay number">
+            <input
+              id="arms-job-bay"
+              list={vm.workshopDirectory ? 'arms-bay-datalist' : undefined}
+              value={vm.bayNumber}
+              onChange={(e) => vm.setBayNumber(e.target.value)}
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
         </div>
         <div className="actions">
-          {canTransition ? (
-            <>
-              <button type="button" onClick={() => void vm.assignJobCard()}>
-                Assign
-              </button>
-              <button type="button" onClick={() => void vm.startJobCard()}>
-                Move to in-progress
-              </button>
-            </>
-          ) : (
-            <p className="hint">Your role is read-only for assignment and status transitions.</p>
+          {canWrite && (
+            <button type="button" onClick={() => void vm.assignJobCard()}>
+              Assign
+            </button>
+          )}
+          {canTransition && (
+            <button type="button" onClick={() => void vm.startJobCard()}>
+              Move to in-progress
+            </button>
+          )}
+          {!canWrite && !canTransition && (
+            <p className="hint">
+              Assignments need intake permissions (service advisor, manager, or admin). Moving jobs to in progress is
+              limited to workshop leads, technicians, or administrators.
+            </p>
+          )}
+          {canWrite && !canTransition && (
+            <p className="hint">
+              Your role can assign jobs; starting work is done by technicians or workshop leads.
+            </p>
+          )}
+          {!canWrite && canTransition && (
+            <p className="hint">
+              Assignment is done by service intake staff; you can update status when the job is assigned to you.
+            </p>
           )}
         </div>
       </fieldset>
 
+      {vm.jobCardErr ? <InlineAlert kind="error">{vm.jobCardErr}</InlineAlert> : null}
+      {vm.jobCardMsg ? <InlineAlert kind="success">{vm.jobCardMsg}</InlineAlert> : null}
+
       <fieldset>
         <legend>Search and dashboard</legend>
         <div className="grid">
-          <label>
-            Dashboard branch
+          <Field id="arms-workshop-branch" label="Dashboard branch">
             <select
+              id="arms-workshop-branch"
               value={vm.workshopBranchId}
               onChange={(e) => vm.setWorkshopBranchId(e.target.value)}
               aria-label="Workshop dashboard branch filter"
+              aria-invalid={Boolean(vm.jobCardErr)}
             >
               {vm.branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -93,26 +165,32 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Job sample limit (50–1000)
+          </Field>
+          <Field id="arms-workshop-limit" label="Job sample limit (50–1000)">
             <input
+              id="arms-workshop-limit"
               value={vm.workshopSampleLimit}
               onChange={(e) => vm.setWorkshopSampleLimit(e.target.value)}
               inputMode="numeric"
+              aria-invalid={Boolean(vm.jobCardErr)}
             />
-          </label>
-          <label>
-            Job query (card number/complaint)
-            <input value={vm.jobSearchQ} onChange={(e) => vm.setJobSearchQ(e.target.value)} />
-          </label>
-          <label className="checkbox-inline">
+          </Field>
+          <Field id="arms-job-search-q" label="Job query (card number / complaint)">
             <input
+              id="arms-job-search-q"
+              value={vm.jobSearchQ}
+              onChange={(e) => vm.setJobSearchQ(e.target.value)}
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
+          <label className="checkbox-inline" htmlFor="arms-workshop-live">
+            <input
+              id="arms-workshop-live"
               type="checkbox"
               checked={vm.workshopLive}
               onChange={(e) => vm.setWorkshopLive(e.target.checked)}
             />{' '}
-            Live refresh (NDJSON stream; server interval from ARMS_NDJSON_STREAM_INTERVAL_MS)
+            Live refresh (polls the server for dashboard updates when enabled)
           </label>
         </div>
         <div className="actions">
@@ -121,6 +199,9 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           </button>
           <button type="button" onClick={() => void vm.loadWorkshopDashboard()}>
             Load workshop dashboard
+          </button>
+          <button type="button" onClick={() => void vm.loadWorkshopDirectory()}>
+            Load technician and bay suggestions
           </button>
         </div>
         {vm.jobSearchHits.length > 0 && (
@@ -238,12 +319,6 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           </div>
         )}
       </fieldset>
-      {vm.jobCardErr && (
-        <p className="msg error" role="alert">
-          {vm.jobCardErr}
-        </p>
-      )}
-      {vm.jobCardMsg && <p className="msg">{vm.jobCardMsg}</p>}
     </section>
   )
 }

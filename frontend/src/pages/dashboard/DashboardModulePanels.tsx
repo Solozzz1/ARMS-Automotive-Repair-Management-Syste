@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { showArmsDevAuthNotes } from '../../arms/devUi'
 import { canPerformAction, type ArmsModule, type ArmsRole } from '../../arms/rbac'
 import type { ArmsAppViewModel } from '../../arms/useArmsApp'
 import { BillingSection } from '../../arms/components/BillingSection'
@@ -8,11 +9,48 @@ import { InventorySection } from '../../arms/components/InventorySection'
 import { JobWorkshopSection } from '../../arms/components/JobWorkshopSection'
 import { ModuleRoadmapSection } from '../../arms/components/ModuleRoadmapSection'
 import { StaffAccountsSection } from '../../arms/components/StaffAccountsSection'
+import { DashboardModuleHeader } from './DashboardModuleHeader'
 
 const AnalyticsSection = lazy(async () => {
   const m = await import('../../arms/components/AnalyticsSection')
   return { default: m.AnalyticsSection }
 })
+
+const DASHBOARD_HINT_DISMISSED_KEY = 'arms_dashboard_hint_dismissed'
+
+function DashboardWelcomeHint() {
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem(DASHBOARD_HINT_DISMISSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  if (dismissed) return null
+
+  return (
+    <p className="dashboard-hint">
+      Use the module tabs to open each area—customers and vehicles, workshop, parts, billing, analytics, compliance,
+      and Staff when your role allows. When you sign in with a password, your role and branch appear under the page
+      title.{' '}
+      <button
+        type="button"
+        className="hint-dismiss"
+        onClick={() => {
+          try {
+            sessionStorage.setItem(DASHBOARD_HINT_DISMISSED_KEY, '1')
+          } catch {
+            /* private mode */
+          }
+          setDismissed(true)
+        }}
+      >
+        Dismiss
+      </button>
+    </p>
+  )
+}
 
 type Props = {
   vm: ArmsAppViewModel
@@ -23,15 +61,18 @@ type Props = {
 export function DashboardModulePanels({ vm, role: r, selectedModule }: Props) {
   return (
     <>
-      <p className="dashboard-hint">
-        Use the module tabs to manage customer records, workshop throughput, stock control,
-        invoicing, compliance checks, and performance insights in one unified workspace.
-      </p>
+      <DashboardWelcomeHint />
+      <DashboardModuleHeader module={selectedModule} role={r} />
 
       {selectedModule === 'customerVehicle' && (
         <CustomerVehicleSection vm={vm} canWrite={canPerformAction(r, 'customerVehicleWrite')} />
       )}
-      <ModuleRoadmapSection vm={vm} />
+      {import.meta.env.VITE_SHOW_MODULE_ROADMAP === 'true' && (
+        <details className="intake dashboard-panel dashboard-roadmap-drawer">
+          <summary>Module delivery tracker (implementation roadmap)</summary>
+          <ModuleRoadmapSection vm={vm} />
+        </details>
+      )}
       {selectedModule === 'jobWorkshop' && (
         <JobWorkshopSection
           vm={vm}
@@ -61,11 +102,17 @@ export function DashboardModulePanels({ vm, role: r, selectedModule }: Props) {
           canWrite={canPerformAction(r, 'staffAccountsWrite')}
         />
       )}
-      {vm.hasApiKey && !r && (
+      {vm.canUseAuthenticatedApi && !r && (
         <p className="hint" role="status">
-          Sign in with JWT, or set <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code>,{' '}
-          <code>VITE_ARMS_API_KEY</code>, and <code>VITE_ARMS_ROLE</code> so module panels match your
-          account.
+          Your session does not include a recognizable role for this UI. Sign in with an account
+          from the authentication panel above, or ask your administrator to verify your user role.
+          {showArmsDevAuthNotes() && (
+            <>
+              {' '}
+              For local API key mode, legacy env headers must include a valid{' '}
+              <code>VITE_ARMS_ROLE</code> matching your test user.
+            </>
+          )}
         </p>
       )}
     </>

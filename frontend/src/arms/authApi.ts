@@ -1,3 +1,7 @@
+import {
+  describeNetworkOrProxyFailure,
+  errorMessageFromHttpFailure,
+} from './apiErrors'
 import { getApiBaseUrl } from './constants'
 import { armsFetch } from '../logging/armsFetch'
 
@@ -15,10 +19,15 @@ async function postJson<TResponse>(
       body: payload,
     })
     if (!res.ok) {
-      throw new Error((await res.text()) || String(res.status))
+      const body = await res.text()
+      throw new Error(errorMessageFromHttpFailure(res.status, body))
     }
     return res.json() as Promise<TResponse>
   } catch (err) {
+    const net = describeNetworkOrProxyFailure(err)
+    if (net) {
+      throw new Error(net)
+    }
     if (err instanceof TypeError && base && import.meta.env.DEV) {
       const res = await armsFetch(path, {
         method: 'POST',
@@ -26,7 +35,8 @@ async function postJson<TResponse>(
         body: payload,
       })
       if (!res.ok) {
-        throw new Error((await res.text()) || String(res.status))
+        const body = await res.text()
+        throw new Error(errorMessageFromHttpFailure(res.status, body))
       }
       return res.json() as Promise<TResponse>
     }
@@ -86,9 +96,14 @@ export async function changeOwnPassword(
       body: payload,
     })
     if (!res.ok) {
-      throw new Error((await res.text()) || String(res.status))
+      const body = await res.text()
+      throw new Error(errorMessageFromHttpFailure(res.status, body))
     }
   } catch (err) {
+    const net = describeNetworkOrProxyFailure(err)
+    if (net) {
+      throw new Error(net)
+    }
     if (err instanceof TypeError && base && import.meta.env.DEV) {
       const res = await armsFetch(path, {
         method: 'POST',
@@ -96,7 +111,8 @@ export async function changeOwnPassword(
         body: payload,
       })
       if (!res.ok) {
-        throw new Error((await res.text()) || String(res.status))
+        const body = await res.text()
+        throw new Error(errorMessageFromHttpFailure(res.status, body))
       }
       return
     }

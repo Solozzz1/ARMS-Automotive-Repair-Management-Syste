@@ -1,4 +1,6 @@
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
 
 type Props = { vm: ArmsAppViewModel }
 
@@ -6,10 +8,11 @@ type ExtendedProps = Props & { canWrite: boolean; canApproveTransfer: boolean }
 
 export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedProps) {
   return (
-    <section className="intake">
-      <h2>Inventory and parts workflow (Sprint 6)</h2>
+    <section className="intake dashboard-panel">
+      <h2>Inventory and parts</h2>
       <p className="hint">
-        Create part {'->'} set branch stock {'->'} raise transfer request {'->'} approve/complete transfer.
+        Typical flow: add or update parts, maintain branch stock, request inter-branch transfers, then approve and
+        complete transfers when permitted.
       </p>
       {vm.lowStockAlerts.length > 0 && (
         <div className="alerts-banner" role="status" data-testid="low-stock-alerts-banner">
@@ -21,38 +24,66 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
       <fieldset>
         <legend>Part and stock</legend>
         <div className="grid">
-          <label>
-            Part number
-            <input value={vm.partNumber} onChange={(e) => vm.setPartNumber(e.target.value)} />
-          </label>
-          <label>
-            Part name
-            <input value={vm.partName} onChange={(e) => vm.setPartName(e.target.value)} />
-          </label>
-          <label>
-            Part id
-            <input value={vm.partId} onChange={(e) => vm.setPartId(e.target.value)} />
-          </label>
-          <label>
-            Branch
-            <select value={vm.vehBranchId} onChange={(e) => vm.setVehBranchId(e.target.value)}>
+          <Field id="arms-inv-part-num" label="Part number">
+            <input
+              id="arms-inv-part-num"
+              value={vm.partNumber}
+              onChange={(e) => vm.setPartNumber(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <Field id="arms-inv-part-name" label="Part name">
+            <input
+              id="arms-inv-part-name"
+              value={vm.partName}
+              onChange={(e) => vm.setPartName(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <Field id="arms-inv-part-id" label="Part id">
+            <input
+              id="arms-inv-part-id"
+              value={vm.partId}
+              onChange={(e) => vm.setPartId(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <Field id="arms-inv-branch" label="Branch">
+            <select
+              id="arms-inv-branch"
+              value={vm.vehBranchId}
+              onChange={(e) => vm.setVehBranchId(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
+            >
               {vm.branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.code} — {b.name}
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Quantity
-            <input value={vm.stockQty} onChange={(e) => vm.setStockQty(e.target.value)} />
-          </label>
-          <label>
-            Reorder level
-            <input value={vm.reorderLevel} onChange={(e) => vm.setReorderLevel(e.target.value)} />
-          </label>
-          <label className="checkbox-inline">
+          </Field>
+          <Field id="arms-inv-qty" label="Quantity">
             <input
+              id="arms-inv-qty"
+              value={vm.stockQty}
+              onChange={(e) => vm.setStockQty(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <Field id="arms-inv-reorder" label="Reorder level">
+            <input
+              id="arms-inv-reorder"
+              value={vm.reorderLevel}
+              onChange={(e) => vm.setReorderLevel(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <label className="checkbox-inline" htmlFor="arms-inv-live">
+            <input
+              id="arms-inv-live"
               type="checkbox"
               checked={vm.inventoryLive}
               onChange={(e) => vm.setInventoryLive(e.target.checked)}
@@ -74,13 +105,19 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
           <button type="button" onClick={() => void vm.loadInventory()}>
             Refresh inventory
           </button>
+          <button type="button" onClick={() => void vm.sendLowStockDigestEmail()}>
+            Email low-stock digest
+          </button>
         </div>
-        {!canWrite && <p className="hint">Your role is read-only for part catalog and stock updates.</p>}
+        {!canWrite && (
+          <p className="hint">
+            Your role can view the catalog and stock here but cannot change parts or quantities. Ask your parts lead or
+            administrator if you need edit access.
+          </p>
+        )}
         {vm.lowStockAlerts.length > 0 && (
           <div data-testid="low-stock-alert-list">
-            <h3 className="hint" style={{ marginTop: '14px' }}>
-              Alert detail
-            </h3>
+            <h3 className="dashboard-subheading">Alert detail</h3>
             <table className="data-table">
               <thead>
                 <tr>
@@ -107,9 +144,7 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
         )}
         {vm.stocks.length > 0 && (
           <div data-testid="stock-grid">
-            <h3 className="hint" style={{ marginTop: '14px' }}>
-              Stock by branch (low rows highlighted)
-            </h3>
+            <h3 className="dashboard-subheading">Stock by branch (low rows highlighted)</h3>
             <table className="data-table">
               <thead>
                 <tr>
@@ -147,24 +182,18 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
         )}
       </fieldset>
 
+      {vm.inventoryErr ? <InlineAlert kind="error">{vm.inventoryErr}</InlineAlert> : null}
+      {vm.inventoryMsg ? <InlineAlert kind="success">{vm.inventoryMsg}</InlineAlert> : null}
+
       <fieldset>
         <legend>Transfer workflow</legend>
         <div className="grid">
-          <label>
-            Source branch
-            <select value={vm.sourceBranchId} onChange={(e) => vm.setSourceBranchId(e.target.value)}>
-              {vm.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.code} — {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Destination branch
+          <Field id="arms-inv-src-branch" label="Source branch">
             <select
-              value={vm.destinationBranchId}
-              onChange={(e) => vm.setDestinationBranchId(e.target.value)}
+              id="arms-inv-src-branch"
+              value={vm.sourceBranchId}
+              onChange={(e) => vm.setSourceBranchId(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
             >
               {vm.branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -172,15 +201,39 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Quantity
-            <input value={vm.transferQty} onChange={(e) => vm.setTransferQty(e.target.value)} />
-          </label>
-          <label>
-            Transfer id
-            <input value={vm.transferId} onChange={(e) => vm.setTransferId(e.target.value)} />
-          </label>
+          </Field>
+          <Field id="arms-inv-dst-branch" label="Destination branch">
+            <select
+              id="arms-inv-dst-branch"
+              value={vm.destinationBranchId}
+              onChange={(e) => vm.setDestinationBranchId(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
+            >
+              {vm.branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="arms-inv-xfer-qty" label="Quantity">
+            <input
+              id="arms-inv-xfer-qty"
+              value={vm.transferQty}
+              onChange={(e) => vm.setTransferQty(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
+          <Field id="arms-inv-xfer-id" label="Transfer id">
+            <input
+              id="arms-inv-xfer-id"
+              value={vm.transferId}
+              onChange={(e) => vm.setTransferId(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
         </div>
         <div className="actions">
           {canWrite && (
@@ -200,14 +253,15 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
           )}
         </div>
         {!canWrite && !canApproveTransfer && (
-          <p className="hint">Your role can monitor transfer status, but cannot create or approve transfers.</p>
+          <p className="hint">
+            You can follow transfer status but cannot create or approve transfers with your current role. Contact
+            inventory management or an administrator for approval rights.
+          </p>
         )}
         {vm.parts.length > 0 && <div className="hint">Parts catalog: {vm.parts.length}</div>}
         {vm.transfers.length > 0 && (
           <div data-testid="transfer-status-table">
-            <h3 className="hint" style={{ marginTop: '12px' }}>
-              Transfer pipeline
-            </h3>
+            <h3 className="dashboard-subheading">Transfer pipeline</h3>
             <table className="data-table">
               <thead>
                 <tr>
@@ -237,12 +291,6 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
           </div>
         )}
       </fieldset>
-      {vm.inventoryErr && (
-        <p className="msg error" role="alert">
-          {vm.inventoryErr}
-        </p>
-      )}
-      {vm.inventoryMsg && <p className="msg">{vm.inventoryMsg}</p>}
     </section>
   )
 }

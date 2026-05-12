@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { requestPasswordReset } from '../arms/authApi'
+import { Field } from '../arms/ui/Field'
+import { InlineAlert } from '../arms/ui/InlineAlert'
+import { formatZodError } from '../arms/validation/helpers'
+import { forgotPasswordSchema } from '../arms/validation/authForms'
 
 export default function ForgotPasswordPage() {
   const [loginId, setLoginId] = useState('')
@@ -12,9 +16,14 @@ export default function ForgotPasswordPage() {
     e.preventDefault()
     setErr(null)
     setMsg(null)
+    const parsed = forgotPasswordSchema.safeParse({ loginId })
+    if (!parsed.success) {
+      setErr(formatZodError(parsed.error))
+      return
+    }
     setBusy(true)
     try {
-      const { message } = await requestPasswordReset(loginId)
+      const { message } = await requestPasswordReset(parsed.data.loginId)
       setMsg(message)
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Request failed')
@@ -42,15 +51,18 @@ export default function ForgotPasswordPage() {
         <form onSubmit={(e) => void onSubmit(e)}>
           <fieldset>
             <legend>Account</legend>
-            <label className="field">
-              Login id
+            <div className="grid">
+              <Field id="arms-forgot-login" label="Login id">
               <input
+                id="arms-forgot-login"
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value)}
                 autoComplete="username"
+                aria-invalid={Boolean(err)}
                 required
               />
-            </label>
+            </Field>
+            </div>
             <div className="actions">
               <button type="submit" disabled={busy}>
                 {busy ? 'Sending…' : 'Send reset link'}
@@ -58,16 +70,8 @@ export default function ForgotPasswordPage() {
             </div>
           </fieldset>
         </form>
-        {msg ? (
-          <p className="msg" role="status">
-            {msg}
-          </p>
-        ) : null}
-        {err ? (
-          <p className="msg error" role="alert">
-            {err}
-          </p>
-        ) : null}
+        {msg ? <InlineAlert kind="success">{msg}</InlineAlert> : null}
+        {err ? <InlineAlert kind="error">{err}</InlineAlert> : null}
         <p className="hint">
           <Link to="/login">← Back to sign in</Link>
           {' · '}

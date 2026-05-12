@@ -57,11 +57,15 @@ export class AuthAccessService {
       where: { loginId: dto.loginId },
     });
     if (!user?.active) {
-      throw new UnauthorizedException('Invalid credentials.');
+      throw new UnauthorizedException(
+        'Invalid login id or password. If you forgot your password, use Forgot password or contact an administrator.',
+      );
     }
     const match = await bcrypt.compare(dto.password, user.passwordHash);
     if (!match) {
-      throw new UnauthorizedException('Invalid credentials.');
+      throw new UnauthorizedException(
+        'Invalid login id or password. If you forgot your password, use Forgot password or contact an administrator.',
+      );
     }
     if (!isArmsRole(user.role)) {
       throw new UnauthorizedException('Invalid account configuration.');

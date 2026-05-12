@@ -129,6 +129,81 @@ describe('CustomerVehicle (e2e)', () => {
       .expect(409);
   });
 
+  const execHeaders = () => ({
+    'x-arms-api-key': process.env.ARMS_API_KEY ?? 'test-arms-key',
+    'x-arms-user-id': 'e2e-admin-cv',
+    'x-arms-role': 'admin',
+    'x-arms-branch-id': '1',
+  });
+
+  it('service history lists jobs across branches for branch user with touchpoint', async () => {
+    const suffix = Date.now();
+    const mgr = authHeaders();
+    const custRes = await request(app.getHttpServer())
+      .post('/api/v1/customers')
+      .set(mgr)
+      .send({
+        branchId: 1,
+        fullName: 'Cross-Branch History',
+        phone: `+263778${String(suffix).slice(-8)}`,
+      })
+      .expect(201);
+    const customerId = custRes.body.id as number;
+    const vehRes = await request(app.getHttpServer())
+      .post('/api/v1/vehicles')
+      .set(mgr)
+      .send({
+        customerId,
+        branchId: 1,
+        registrationPlate: `xb-${suffix}`.slice(0, 24),
+        make: 'Mazda',
+        model: 'CX-5',
+      })
+      .expect(201);
+    const vehicleId = vehRes.body.id as number;
+    const job1 = await request(app.getHttpServer())
+      .post('/api/v1/job-cards')
+      .set(mgr)
+      .send({
+        customerId,
+        vehicleId,
+        branchId: 1,
+        complaint: 'Job at HQ branch.',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/customers/${customerId}`)
+      .set(execHeaders())
+      .send({ branchId: 2 })
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/vehicles/${vehicleId}`)
+      .set(execHeaders())
+      .send({ branchId: 2 })
+      .expect(200);
+
+    const job2 = await request(app.getHttpServer())
+      .post('/api/v1/job-cards')
+      .set(execHeaders())
+      .send({
+        customerId,
+        vehicleId,
+        branchId: 2,
+        complaint: 'Job at second branch.',
+      })
+      .expect(201);
+
+    const hist = await request(app.getHttpServer())
+      .get(`/api/v1/customers/${customerId}/service-history`)
+      .set(mgr)
+      .expect(200);
+    expect(hist.body.jobBranchFilterApplied).toBeNull();
+    const ids = hist.body.timeline.map((r: { jobCard: { id: number } }) => r.jobCard.id);
+    expect(ids).toContain(job1.body.id);
+    expect(ids).toContain(job2.body.id);
+  });
+
   it('customer and vehicle service-history include job cards', async () => {
     const suffix = Date.now();
     const cust = await request(app.getHttpServer())

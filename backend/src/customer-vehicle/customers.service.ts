@@ -281,10 +281,9 @@ export class CustomersService {
     auth: AuthContext;
   }) {
     const { customerId, vehicleId, auth } = opts;
-    const branchFilter = isOrgWideReader(auth.role, 'master')
-      ? undefined
-      : homeBranchId(auth);
-
+    // Option A (Chapter 1): callers must pass assertCustomerReadableWithTouchpoint first.
+    // Branch-scoped staff then see job cards from all branches for that customer; invoice
+    // rows remain gated by billing branch policy (canViewBillingDetails).
     const qb = this.jobCardRepository
       .createQueryBuilder('jc')
       .leftJoinAndSelect('jc.branch', 'branch')
@@ -293,9 +292,6 @@ export class CustomersService {
       .where('jc.customerId = :cid', { cid: customerId })
       .orderBy('jc.id', 'DESC')
       .take(200);
-    if (branchFilter != null) {
-      qb.andWhere('jc.branchId = :jb', { jb: branchFilter });
-    }
     if (vehicleId != null) {
       qb.andWhere('jc.vehicleId = :vid', { vid: vehicleId });
     }
@@ -384,7 +380,8 @@ export class CustomersService {
       scope: vehicleId != null ? ('vehicle' as const) : ('customer' as const),
       customerId,
       vehicleId: vehicleId ?? null,
-      branchFilterApplied: branchFilter ?? null,
+      /** Always null: timeline includes all branches for this customer (touchpoint RBAC). */
+      jobBranchFilterApplied: null,
       timeline,
     };
   }

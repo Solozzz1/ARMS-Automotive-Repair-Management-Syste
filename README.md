@@ -20,7 +20,7 @@ npm run bootstrap
 `bootstrap` will:
 
 - Create `backend/.env`, `frontend/.env`, and root `.env` **only if they are missing** (from each `*.env.example`).
-- Run `npm run migration:run` in `backend/` so SQLite schema exists.
+- Run `npm run migration:run` (repo root or `backend/`) so SQLite schema exists.
 
 Then edit `backend/.env` if needed: align `ARMS_API_KEY` with `frontend/.env` → `VITE_ARMS_API_KEY` when using legacy header mode; set `ARMS_SEED_DEV_PASSWORD` / `ARMS_SEED_DEV_LOGIN_ID` for the optional dev user seed.
 
@@ -37,9 +37,11 @@ cd backend
 npm run ensure-super-admin -- --force
 ```
 
-Then sign in at the SPA and use **Staff accounts** to add users for each role.
+Then sign in at the SPA and use the **Staff** tab (staff directory) to add users for each role.
 
-**After new migrations:** run `cd backend && npm run migration:run` again (or re-run `npm run bootstrap` on a machine that already has `.env` — the script will skip copying and still apply migrations).
+**Branch admin (`admin` role):** set `ARMS_BRANCH_ADMIN_PASSWORD` in `backend/.env`, then `npm run ensure-branch-admin` (or `cd backend && npm run ensure-branch-admin -- --force` to reset).
+
+**After new migrations:** run `npm run migration:run` from the **repo root** (or `cd backend && npm run migration:run`) after pulling new migrations. You can also re-run `npm run bootstrap` on a machine that already has `.env` — the script will skip copying and still apply migrations.
 
 ## Run locally
 
@@ -49,26 +51,33 @@ Then sign in at the SPA and use **Staff accounts** to add users for each role.
 npm run dev
 ```
 
-This runs Nest on `PORT` (default **3000**) and Vite on **5173**, with the SPA proxying `/api` to the backend.
+This runs **Nest on port 3000** with **`PORT_AUTO_INCREMENT` disabled for this command** and **Vite with `VITE_DEV_PROXY_TARGET=http://127.0.0.1:3000`**, so the SPA proxy always matches the API. Vite listens on **5173** (or the next free port).
 
-**Or two terminals**
+**Or two terminals** (you must keep `PORT` and the proxy target aligned yourself):
 
 - API: `cd backend && npm run start:dev`
 - API (watch mode if your machine supports it): `cd backend && npm run dev:watch`
 - SPA: `cd frontend && npm run dev`
 
-URLs: API `http://localhost:3000` (`GET /api/v1/health`, readiness `GET /api/v1/health/ready`). App `http://localhost:5173`.
+When you use **`cd frontend && npm run dev` alone**, the backend must already be listening on the URL Vite resolves: `VITE_DEV_PROXY_TARGET` in `frontend/.env` if set, otherwise `PORT` from `backend/.env` (see `frontend/vite.config.ts`), otherwise **`http://127.0.0.1:3000`**.
 
-**Local dev API URL:** you can leave `VITE_API_BASE_URL` unset in `frontend/.env` so the browser calls same-origin `/api` (Vite proxy). If `PORT_AUTO_INCREMENT` moves the API off 3000, set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to match (e.g. `http://localhost:3001`).
+URLs: API `http://127.0.0.1:3000` or `http://localhost:3000` when on default port (`GET /api/v1/health`, readiness `GET /api/v1/health/ready`). App `http://localhost:5173`.
+
+**Local dev API URL:** leave `VITE_API_BASE_URL` unset so the browser uses same-origin `/api` (Vite proxy). If you change `PORT` in `backend/.env` or set `PORT_AUTO_INCREMENT=true`, set **`VITE_DEV_PROXY_TARGET`** in `frontend/.env` to the same origin (or rely on Vite reading `PORT` from `backend/.env` when `VITE_DEV_PROXY_TARGET` is unset).
+
+**Dashboard UI toggles (optional, `frontend/.env`):** by default the signed-in dashboard hides internal implementation chrome. Set `VITE_SHOW_MODULE_ROADMAP=true` to show the **Module Delivery Tracker** (roadmap cards), or `VITE_SHOW_API_STATUS=true` to show the API health strip when the backend is healthy. See `frontend/.env.example` and `ARMS_Development_Guide.md` §16.3.1.
 
 ## Monorepo scripts (repo root)
 
 | Script | What it runs |
 |--------|----------------|
-| `npm install` | Installs root dev tooling (e.g. `concurrently` for `npm run dev`) |
+| `npm install` | Installs root dev tooling (`concurrently`, `cross-env` for `npm run dev`) |
 | `npm run ci:all` | `npm ci` in `backend/` and `frontend/` |
 | `npm run bootstrap` | Copy missing `.env` files from examples; run backend migrations |
+| `npm run migration:run` | Apply pending SQLite migrations (from repo root or `backend/`) |
+| `npm run migration:revert` | Revert last migration batch (`backend/` only) |
 | `npm run ensure-super-admin` | Create/update `system_supervisor` login (see `backend/.env` passwords) |
+| `npm run ensure-branch-admin` | Create/update branch `admin` login (see `backend/.env`) |
 | `npm run dev` | **API + SPA** together (watch + Vite) |
 | `npm run dev:backend` | `backend` watch only |
 | `npm run dev:frontend` | Vite dev server only |
@@ -89,14 +98,14 @@ npm run test:e2e:dashboard
 ## Troubleshooting (development)
 
 - **Vite uses port 5174 (or another):** allow that origin in backend `CORS_ORIGIN` (comma-separated, no spaces). The templates include `http://localhost:5173,http://localhost:5174`.
-- **API not reachable from the browser:** confirm `npm run dev` shows Nest listening; if the API is not on port 3000, set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to the logged URL.
-- **Login page shows `Failed to fetch`:** this is a network/connectivity error (not invalid password). Ensure backend is running and `VITE_API_BASE_URL` or Vite proxy target points to the active backend port.
+- **API not reachable / Vite `ECONNREFUSED` on `/api`:** prefer **`npm run dev` from the repo root** so API and proxy are aligned. If you only run the frontend, start the API first on the resolved proxy target (see **Run locally**). If port 3000 is stuck, run `npm run free-ports` from `backend/` or `frontend/` (see `backend/README.md`).
+- **Login page shows `Failed to fetch`:** network error (not invalid password). Confirm the API is running and that `VITE_DEV_PROXY_TARGET` / `backend/.env` `PORT` / root `npm run dev` match.
 - **Database errors on startup:** from `backend/`, run `npm run migration:run` after pulling new migrations.
 
 ## Authentication UX notes
 
 - Staff sign in is via `POST /api/v1/auth/login` from the SPA login page.
-- There is currently **no public self-signup page** in the SPA; staff accounts are provisioned by admin roles through `POST /api/v1/auth-access/admin/users`.
+- There is currently **no public self-signup page** in the SPA; staff accounts are provisioned by admin roles through `POST /api/v1/auth-access/admin/users` (use the **Staff** tab in the dashboard when your role allows).
 
 ## Documentation
 

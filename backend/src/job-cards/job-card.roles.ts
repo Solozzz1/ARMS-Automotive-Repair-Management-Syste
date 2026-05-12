@@ -25,3 +25,10 @@ export const JOB_CARD_TRANSITION_ROLES: ArmsRole[] = [
   'admin',
   'system_supervisor',
 ];
+
+export const JOB_CARD_PART_ISSUE_ROLES: ArmsRole[] = [
+  'parts_team',
+  'service_manager',
+  'admin',
+  'system_supervisor',
+];

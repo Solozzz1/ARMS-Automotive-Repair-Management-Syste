@@ -10,7 +10,9 @@ cp .env.example .env   # optional: tune keys / legacy mode
 npm run dev
 ```
 
-With the default dev setup, API calls go to `/api/...` on the Vite dev server, which proxies to the Nest backend (`VITE_DEV_PROXY_TARGET`, default `http://localhost:3000`).
+With the default dev setup, API calls go to `/api/...` on the Vite dev server, which proxies to the Nest backend. The proxy target is **`VITE_DEV_PROXY_TARGET`** if set, else **`PORT`** read from **`../backend/.env`**, else **`http://127.0.0.1:3000`** (see `vite.config.ts`). From the **repo root**, `npm run dev` forces API and proxy to port **3000**.
+
+To release ports **3000** / **3001** (or others) from this folder: `npm run free-ports` or `node ./scripts/free-dev-ports.js 3000 3001 3002` — the script forwards to `backend/scripts/free-dev-ports.js`.
 
 If login shows `Failed to fetch`, the SPA cannot reach the API origin. Check backend startup logs for the active port and align either:
 - `VITE_API_BASE_URL=http://localhost:<active-port>`; or

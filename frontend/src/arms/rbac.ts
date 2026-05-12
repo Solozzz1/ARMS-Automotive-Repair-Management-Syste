@@ -51,10 +51,14 @@ const JOB_CARD_READ: readonly ArmsRole[] = [
   'system_supervisor',
 ]
 
+/** Align with backend `WORKSHOP_OPS_READ_ROLES` (dashboard + NDJSON stream). */
 const WORKSHOP_OPS_READ: readonly ArmsRole[] = [
   'service_manager',
   'service_advisor',
   'technician',
+  'parts_team',
+  'finance',
+  'finance_approver',
   'executive',
   'admin',
   'system_supervisor',

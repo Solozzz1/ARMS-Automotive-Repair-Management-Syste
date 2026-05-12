@@ -108,14 +108,20 @@ describe('RBAC data scope (e2e)', () => {
       .expect(403);
   });
 
-  it('denies finance access to workshop dashboard while allowing service manager', async () => {
+  it('allows finance and parts_team workshop dashboard reads (aligned with job-card visibility)', async () => {
     const finance = apiKeyAuth('finance', '1', 'finance-b1');
+    const parts = apiKeyAuth('parts_team', '1', 'parts-dash');
     const manager = apiKeyAuth('service_manager', '1', 'manager-b1');
 
     await request(app.getHttpServer())
       .get('/api/v1/workshop-ops/dashboard')
       .set(finance)
-      .expect(403);
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/workshop-ops/dashboard')
+      .set(parts)
+      .expect(200);
 
     await request(app.getHttpServer())
       .get('/api/v1/workshop-ops/dashboard')

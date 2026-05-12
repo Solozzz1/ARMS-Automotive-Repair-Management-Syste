@@ -16,13 +16,14 @@ import { CreatePartDto } from './dto/create-part.dto';
 import { CreateTransferRequestDto } from './dto/create-transfer-request.dto';
 import { TransitionTransferDto } from './dto/transition-transfer.dto';
 import { UpsertStockDto } from './dto/upsert-stock.dto';
+import { ListTransfersQueryDto } from './dto/list-transfers-query.dto';
 import {
   INVENTORY_READ_ROLES,
   INVENTORY_TRANSFER_APPROVER_ROLES,
   INVENTORY_WRITE_ROLES,
 } from './inventory-parts.roles';
 import { InventoryPartsService } from './inventory-parts.service';
-import type { PartTransferStatus } from './inventory-parts.types';
+import { OptionalSearchQQueryDto } from '../common/dto/text-search.query.dto';
 
 @Controller({ path: 'inventory-parts', version: '1' })
 export class InventoryPartsController {
@@ -37,8 +38,8 @@ export class InventoryPartsController {
 
   @Get('parts')
   @Roles(...INVENTORY_READ_ROLES)
-  listParts(@Query('q') q?: string) {
-    return this.inventoryPartsService.listParts(q);
+  listParts(@Query() query: OptionalSearchQQueryDto) {
+    return this.inventoryPartsService.listParts(query.q);
   }
 
   @Post('stock')
@@ -64,6 +65,19 @@ export class InventoryPartsController {
     @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
   ) {
     return this.inventoryPartsService.getLowStockAlerts(
+      req.authContext!,
+      branchId,
+    );
+  }
+
+  @Post('low-stock-alerts/notify-email')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles(...INVENTORY_READ_ROLES)
+  notifyLowStockEmail(
+    @Req() req: RequestWithAuth,
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
+    return this.inventoryPartsService.sendLowStockDigestEmail(
       req.authContext!,
       branchId,
     );
@@ -101,11 +115,11 @@ export class InventoryPartsController {
   @Roles(...INVENTORY_READ_ROLES)
   listTransferRequests(
     @Req() req: RequestWithAuth,
-    @Query('status') status?: PartTransferStatus,
+    @Query() query: ListTransfersQueryDto,
   ) {
     return this.inventoryPartsService.listTransferRequests(
       req.authContext!,
-      status,
+      query.status,
     );
   }
 }

@@ -16,6 +16,27 @@ import {
   readInitialAccessToken,
   resolvePreferredBranchId,
 } from './armsSession'
+import { errorMessageFromApiResponseBody, parsePositiveIntId } from './apiErrors'
+import { analyticsKpiQueryPartsSchema } from './validation/analytics'
+import { billingDocumentFormatSchema } from './validation/billing'
+import { loginCredentialsSchema } from './validation/authForms'
+import { complianceAuditQuerySchema } from './validation/compliance'
+import { createCustomerBodySchema, customerSearchQuerySchema } from './validation/customers'
+import { formatZodError } from './validation/helpers'
+import {
+  createPartBodySchema,
+  createTransferBodySchema,
+  transitionTransferBodySchema,
+  upsertStockBodySchema,
+} from './validation/inventory'
+import {
+  assignJobCardBodySchema,
+  createJobCardBodySchema,
+  jobCardSearchQuerySchema,
+  transitionJobCardBodySchema,
+  workshopSampleLimitSchema,
+} from './validation/jobCards'
+import { createVehicleBodySchema } from './validation/vehicles'
 import { effectiveUiRole } from './rbac'
 import { armsFetch } from '../logging/armsFetch'
 import { consumeNdjsonStream } from './ndjsonStream'
@@ -37,6 +58,7 @@ import type {
   StockRow,
   TransferRow,
   WorkshopDashboard,
+  WorkshopDirectoryPayload,
 } from './types'
 
 function useArmsAppState() {
@@ -91,9 +113,14 @@ function useArmsAppState() {
   const loginWithPassword = useCallback(
     async (loginId: string, password: string) => {
       setAuthErr(null)
+      const parsed = loginCredentialsSchema.safeParse({ loginId, password })
+      if (!parsed.success) {
+        setAuthErr(formatZodError(parsed.error))
+        return
+      }
       setAuthBusy(true)
       try {
-        const data = await loginArms(loginId, password)
+        const data = await loginArms(parsed.data.loginId, parsed.data.password)
         persistAccessToken(data.access_token)
       } catch (e) {
         setAuthErr(e instanceof Error ? e.message : 'Login failed')
@@ -183,6 +210,7 @@ function useArmsAppState() {
   const [jobSearchQ, setJobSearchQ] = useState('')
   const [jobSearchHits, setJobSearchHits] = useState<JobCardRow[]>([])
   const [dashboard, setDashboard] = useState<WorkshopDashboard | null>(null)
+  const [workshopDirectory, setWorkshopDirectory] = useState<WorkshopDirectoryPayload | null>(null)
   const [workshopLive, setWorkshopLive] = useState(false)
   const [workshopUpdatedAt, setWorkshopUpdatedAt] = useState<string | null>(null)
   const [partNumber, setPartNumber] = useState('')
@@ -238,19 +266,28 @@ function useArmsAppState() {
     let cancelled = false
     ;(async () => {
       try {
-        const [healthData, roadmapData] = await Promise.all([
-          armsFetch(`${base}/api/v1/health`).then((res) => {
-            if (!res.ok) throw new Error(String(res.status))
-            return res.json() as Promise<ApiHealth>
-          }),
-          armsFetch(`${base}/api/v1/roadmap/modules`).then((res) => {
-            if (!res.ok) throw new Error(String(res.status))
-            return res.json() as Promise<ModuleStatus[]>
-          }),
-        ])
+        const healthRes = await armsFetch(`${base}/api/v1/health`)
+        if (!healthRes.ok) throw new Error(String(healthRes.status))
+        const healthData = (await healthRes.json()) as ApiHealth
         if (cancelled) return
         setApiHealth(healthData)
-        setRoadmap(roadmapData)
+
+        const showRoadmap = import.meta.env.VITE_SHOW_MODULE_ROADMAP === 'true'
+        if (showRoadmap) {
+          try {
+            const roadmapRes = await armsFetch(`${base}/api/v1/roadmap/modules`)
+            if (cancelled) return
+            if (roadmapRes.ok) {
+              setRoadmap((await roadmapRes.json()) as ModuleStatus[])
+            } else {
+              setRoadmap([])
+            }
+          } catch {
+            if (!cancelled) setRoadmap([])
+          }
+        } else {
+          setRoadmap([])
+        }
 
         if (canUseAuthenticatedApi) {
           const br = await armsFetch(`${base}/api/v1/branches`, { headers: authHeaders })
@@ -261,7 +298,20 @@ function useArmsAppState() {
             )
             return
           }
-          setBranches((await br.json()) as Branch[])
+          const list = (await br.json()) as Branch[]
+          if (cancelled) return
+          setBranches(list)
+          if (list.length > 0) {
+            const valid = new Set(list.map((b) => b.id))
+            const clamp = (prev: string) => {
+              const n = Number(String(prev).trim())
+              if (Number.isInteger(n) && n > 0 && valid.has(n)) return String(n)
+              return String(list[0].id)
+            }
+            setCustBranchId((prev) => clamp(prev))
+            setVehBranchId((prev) => clamp(prev))
+            setWorkshopBranchId((prev) => clamp(prev))
+          }
         }
       } catch {
         if (!cancelled) setApiHealth('error')
@@ -353,20 +403,26 @@ function useArmsAppState() {
   const createCustomer = async () => {
     setIntakeErr(null)
     setIntakeMsg(null)
+    const payload = {
+      branchId: Number(custBranchId),
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      ...(email.trim() ? { email: email.trim() } : {}),
+    }
+    const parsed = createCustomerBodySchema.safeParse(payload)
+    if (!parsed.success) {
+      setIntakeErr(formatZodError(parsed.error))
+      return
+    }
     try {
       const res = await armsFetch(`${base}/api/v1/customers`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          branchId: Number(custBranchId),
-          fullName,
-          phone,
-          email: email || undefined,
-        }),
+        body: JSON.stringify(parsed.data),
       })
       if (!res.ok) {
         const t = await res.text()
-        throw new Error(t || String(res.status))
+        throw new Error(errorMessageFromApiResponseBody(t) || String(res.status))
       }
       const row = (await res.json()) as { id: number }
       setLastCustomerId(String(row.id))
@@ -379,28 +435,40 @@ function useArmsAppState() {
   const createVehicle = async () => {
     setIntakeErr(null)
     setIntakeMsg(null)
-    const cid = Number(lastCustomerId)
-    if (!Number.isFinite(cid) || cid < 1) {
+    const cid = parsePositiveIntId(lastCustomerId)
+    if (cid === null) {
       setIntakeErr('Set a valid customer id (create a customer first).')
+      return
+    }
+    const yearRaw = year.trim()
+    const yearNum = yearRaw ? Number(yearRaw) : undefined
+    if (yearRaw !== '' && !Number.isFinite(yearNum)) {
+      setIntakeErr('Year must be a valid number.')
+      return
+    }
+    const vehiclePayload = {
+      customerId: cid,
+      branchId: Number(vehBranchId),
+      registrationPlate: plate,
+      make,
+      model,
+      ...(vin.trim() ? { vin: vin.trim() } : {}),
+      ...(yearNum !== undefined && Number.isFinite(yearNum) ? { year: yearNum } : {}),
+    }
+    const vParsed = createVehicleBodySchema.safeParse(vehiclePayload)
+    if (!vParsed.success) {
+      setIntakeErr(formatZodError(vParsed.error))
       return
     }
     try {
       const res = await armsFetch(`${base}/api/v1/vehicles`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          customerId: cid,
-          branchId: Number(vehBranchId),
-          registrationPlate: plate,
-          vin: vin || undefined,
-          make,
-          model,
-          year: year ? Number(year) : undefined,
-        }),
+        body: JSON.stringify(vParsed.data),
       })
       if (!res.ok) {
         const t = await res.text()
-        throw new Error(t || String(res.status))
+        throw new Error(errorMessageFromApiResponseBody(t) || String(res.status))
       }
       const row = (await res.json()) as { id: number; registrationPlate: string }
       setIntakeMsg(`Vehicle created (id ${row.id}, plate ${row.registrationPlate}).`)
@@ -412,12 +480,17 @@ function useArmsAppState() {
   const runSearch = async () => {
     setIntakeErr(null)
     setIntakeMsg(null)
+    const qParsed = customerSearchQuerySchema.safeParse({ q: searchQ })
+    if (!qParsed.success) {
+      setIntakeErr(formatZodError(qParsed.error))
+      return
+    }
     try {
-      const q = new URLSearchParams({ q: searchQ })
+      const q = new URLSearchParams({ q: qParsed.data.q })
       const res = await armsFetch(`${base}/api/v1/customers/search?${q}`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(String(res.status))
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
       const rows = (await res.json()) as CustomerRow[]
       setSearchHits(rows)
       setIntakeMsg(`Search: ${rows.length} match(es).`)
@@ -438,7 +511,7 @@ function useArmsAppState() {
       const res = await armsFetch(`${base}/api/v1/customers/cross-branch/${id}`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       setCrossBranchProfile((await res.json()) as CrossBranchProfile)
       setIntakeMsg(`Cross-branch profile loaded for customer ${id}.`)
     } catch (e) {
@@ -458,7 +531,7 @@ function useArmsAppState() {
       const res = await armsFetch(`${base}/api/v1/customers/${id}/service-history`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const body = (await res.json()) as ServiceHistoryResponse
       setServiceHistory(body)
       setIntakeMsg(`Service history: ${body.timeline.length} job row(s).`)
@@ -479,7 +552,7 @@ function useArmsAppState() {
       const res = await armsFetch(`${base}/api/v1/vehicles/${vid}/service-history`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const body = (await res.json()) as ServiceHistoryResponse
       setServiceHistory(body)
       setIntakeMsg(`Vehicle service history: ${body.timeline.length} job row(s).`)
@@ -498,7 +571,7 @@ function useArmsAppState() {
     }
     try {
       const res = await armsFetch(`${base}/api/v1/customers/${id}`, { headers: authHeaders })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as CustomerDetailRow
       setCustomerDetail(row)
       setProfileCustomerId(String(row.id))
@@ -513,32 +586,47 @@ function useArmsAppState() {
   const createJobCard = async () => {
     setJobCardErr(null)
     setJobCardMsg(null)
-    const cid = Number(lastCustomerId)
-    if (!Number.isFinite(cid) || cid < 1) {
+    const cid = parsePositiveIntId(lastCustomerId)
+    if (cid === null) {
       setJobCardErr('Provide a valid customer id.')
       return
     }
+    const plateQ = customerSearchQuerySchema.safeParse({ q: plate })
+    if (!plateQ.success) {
+      setJobCardErr(formatZodError(plateQ.error))
+      return
+    }
     try {
-      const vehicleRes = await armsFetch(`${base}/api/v1/vehicles/search?${new URLSearchParams({ q: plate })}`, {
-        headers: authHeaders,
-      })
+      const vehicleRes = await armsFetch(
+        `${base}/api/v1/vehicles/search?${new URLSearchParams({ q: plateQ.data.q })}`,
+        {
+          headers: authHeaders,
+        },
+      )
       if (!vehicleRes.ok) throw new Error(`Vehicle lookup ${vehicleRes.status}`)
       const vehicles = (await vehicleRes.json()) as Array<{ id: number; customerId: number }>
       const matched = vehicles.find((v) => v.customerId === cid)
       if (!matched) throw new Error('No vehicle found for current customer/plate.')
 
+      const jobBody = {
+        customerId: cid,
+        vehicleId: matched.id,
+        branchId: Number(vehBranchId),
+        priority: jobPriority,
+        complaint,
+      }
+      const jb = createJobCardBodySchema.safeParse(jobBody)
+      if (!jb.success) {
+        setJobCardErr(formatZodError(jb.error))
+        return
+      }
+
       const res = await armsFetch(`${base}/api/v1/job-cards`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          customerId: cid,
-          vehicleId: matched.id,
-          branchId: Number(vehBranchId),
-          priority: jobPriority,
-          complaint,
-        }),
+        body: JSON.stringify(jb.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as JobCardRow
       setJobCardId(String(row.id))
       setJobCardMsg(`Job card created (${row.cardNumber})`)
@@ -550,14 +638,23 @@ function useArmsAppState() {
   const assignJobCard = async () => {
     setJobCardErr(null)
     setJobCardMsg(null)
+    const id = parsePositiveIntId(jobCardId)
+    if (id === null) {
+      setJobCardErr('Enter a valid job card id (from search results or after creating a card).')
+      return
+    }
+    const assignParsed = assignJobCardBodySchema.safeParse({ technicianId, bayNumber })
+    if (!assignParsed.success) {
+      setJobCardErr(formatZodError(assignParsed.error))
+      return
+    }
     try {
-      const id = Number(jobCardId)
       const res = await armsFetch(`${base}/api/v1/job-cards/${id}/assign`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ technicianId, bayNumber }),
+        body: JSON.stringify(assignParsed.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as JobCardRow
       setJobCardMsg(`Assigned ${row.cardNumber} -> ${row.technicianId} @ ${row.bayNumber}`)
     } catch (e) {
@@ -568,14 +665,26 @@ function useArmsAppState() {
   const startJobCard = async () => {
     setJobCardErr(null)
     setJobCardMsg(null)
+    const id = parsePositiveIntId(jobCardId)
+    if (id === null) {
+      setJobCardErr('Enter a valid job card id (from search results or after creating a card).')
+      return
+    }
+    const transitionParsed = transitionJobCardBodySchema.safeParse({
+      toStatus: 'in_progress' as const,
+      comment: 'Work started from frontend panel',
+    })
+    if (!transitionParsed.success) {
+      setJobCardErr(formatZodError(transitionParsed.error))
+      return
+    }
     try {
-      const id = Number(jobCardId)
       const res = await armsFetch(`${base}/api/v1/job-cards/${id}/transition`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ toStatus: 'in_progress', comment: 'Work started from frontend panel' }),
+        body: JSON.stringify(transitionParsed.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as JobCardRow
       setJobCardMsg(`Job card ${row.cardNumber} moved to ${row.status}`)
     } catch (e) {
@@ -585,11 +694,16 @@ function useArmsAppState() {
 
   const searchJobCards = async () => {
     setJobCardErr(null)
+    const jq = jobCardSearchQuerySchema.safeParse({ q: jobSearchQ })
+    if (!jq.success) {
+      setJobCardErr(formatZodError(jq.error))
+      return
+    }
     try {
-      const res = await armsFetch(`${base}/api/v1/job-cards/search?${new URLSearchParams({ q: jobSearchQ })}`, {
+      const res = await armsFetch(`${base}/api/v1/job-cards/search?${new URLSearchParams({ q: jq.data.q })}`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(String(res.status))
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
       setJobSearchHits((await res.json()) as JobCardRow[])
     } catch (e) {
       setJobCardErr(e instanceof Error ? e.message : 'Job card search failed')
@@ -598,9 +712,19 @@ function useArmsAppState() {
 
   const loadWorkshopDashboard = async () => {
     setJobCardErr(null)
+    const lim = Number(workshopSampleLimit)
+    if (!Number.isFinite(lim)) {
+      setJobCardErr('Job sample limit must be a number between 50 and 1000.')
+      return
+    }
+    const limChk = workshopSampleLimitSchema.safeParse(lim)
+    if (!limChk.success) {
+      setJobCardErr(formatZodError(limChk.error))
+      return
+    }
     try {
       const res = await armsFetch(workshopDashboardUrl, { headers: authHeaders })
-      if (!res.ok) throw new Error(String(res.status))
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
       setDashboard((await res.json()) as WorkshopDashboard)
       setWorkshopUpdatedAt(new Date().toISOString())
     } catch (e) {
@@ -608,16 +732,50 @@ function useArmsAppState() {
     }
   }
 
+  const loadWorkshopDirectory = async () => {
+    setJobCardErr(null)
+    const lim = Number(workshopSampleLimit)
+    if (!Number.isFinite(lim)) {
+      setJobCardErr('Job sample limit must be a number between 50 and 1000.')
+      return
+    }
+    const limChk = workshopSampleLimitSchema.safeParse(lim)
+    if (!limChk.success) {
+      setJobCardErr(formatZodError(limChk.error))
+      return
+    }
+    try {
+      const qs = new URLSearchParams({
+        branchId: workshopBranchId,
+        limit: String(limChk.data),
+      })
+      const res = await armsFetch(`${base}/api/v1/workshop-ops/directory?${qs}`, { headers: authHeaders })
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()) || String(res.status))
+      setWorkshopDirectory((await res.json()) as WorkshopDirectoryPayload)
+      setJobCardMsg('Workshop directory loaded (technicians and bays)')
+    } catch (e) {
+      setJobCardErr(e instanceof Error ? e.message : 'Workshop directory load failed')
+    }
+  }
+
   const createPart = async () => {
     setInventoryErr(null)
     setInventoryMsg(null)
+    const partParsed = createPartBodySchema.safeParse({
+      partNumber,
+      name: partName,
+    })
+    if (!partParsed.success) {
+      setInventoryErr(formatZodError(partParsed.error))
+      return
+    }
     try {
       const res = await armsFetch(`${base}/api/v1/inventory-parts/parts`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ partNumber, name: partName }),
+        body: JSON.stringify(partParsed.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as PartRow
       setPartId(String(row.id))
       setInventoryMsg(`Part created (${row.partNumber})`)
@@ -634,18 +792,23 @@ function useArmsAppState() {
       setInventoryErr('Set a valid part id.')
       return
     }
+    const stockParsed = upsertStockBodySchema.safeParse({
+      branchId: Number(vehBranchId),
+      partId: pid,
+      quantityOnHand: Number(stockQty),
+      reorderLevel: Number(reorderLevel),
+    })
+    if (!stockParsed.success) {
+      setInventoryErr(formatZodError(stockParsed.error))
+      return
+    }
     try {
       const res = await armsFetch(`${base}/api/v1/inventory-parts/stock`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          branchId: Number(vehBranchId),
-          partId: pid,
-          quantityOnHand: Number(stockQty),
-          reorderLevel: Number(reorderLevel),
-        }),
+        body: JSON.stringify(stockParsed.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as StockRow
       setInventoryMsg(`Stock updated for ${row.part.partNumber}`)
     } catch (e) {
@@ -674,6 +837,21 @@ function useArmsAppState() {
     }
   }
 
+  const sendLowStockDigestEmail = async () => {
+    setInventoryErr(null)
+    setInventoryMsg(null)
+    try {
+      const res = await armsFetch(`${base}/api/v1/inventory-parts/low-stock-alerts/notify-email`, {
+        method: 'POST',
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
+      setInventoryMsg((await res.json())?.sent ? 'Low-stock digest email request accepted.' : 'Request completed.')
+    } catch (e) {
+      setInventoryErr(e instanceof Error ? e.message : 'Low-stock email failed')
+    }
+  }
+
   const createTransfer = async () => {
     setInventoryErr(null)
     setInventoryMsg(null)
@@ -682,18 +860,23 @@ function useArmsAppState() {
       setInventoryErr('Set a valid part id.')
       return
     }
+    const xferParsed = createTransferBodySchema.safeParse({
+      partId: pid,
+      sourceBranchId: Number(sourceBranchId),
+      destinationBranchId: Number(destinationBranchId),
+      quantity: Number(transferQty),
+    })
+    if (!xferParsed.success) {
+      setInventoryErr(formatZodError(xferParsed.error))
+      return
+    }
     try {
       const res = await armsFetch(`${base}/api/v1/inventory-parts/transfers`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          partId: pid,
-          sourceBranchId: Number(sourceBranchId),
-          destinationBranchId: Number(destinationBranchId),
-          quantity: Number(transferQty),
-        }),
+        body: JSON.stringify(xferParsed.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as TransferRow
       setTransferId(String(row.id))
       setInventoryMsg(`Transfer request created (#${row.id})`)
@@ -710,13 +893,18 @@ function useArmsAppState() {
       setInventoryErr('Set a valid transfer id.')
       return
     }
+    const tr = transitionTransferBodySchema.safeParse({ toStatus })
+    if (!tr.success) {
+      setInventoryErr(formatZodError(tr.error))
+      return
+    }
     try {
       const res = await armsFetch(`${base}/api/v1/inventory-parts/transfers/${id}/transition`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ toStatus }),
+        body: JSON.stringify(tr.data),
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as TransferRow
       setInventoryMsg(`Transfer #${row.id} -> ${row.status}`)
     } catch (e) {
@@ -727,8 +915,8 @@ function useArmsAppState() {
   const createInvoiceFromJob = async () => {
     setBillingErr(null)
     setBillingMsg(null)
-    const jc = Number(jobCardId)
-    if (!Number.isFinite(jc) || jc < 1) {
+    const jc = parsePositiveIntId(jobCardId)
+    if (jc === null) {
       setBillingErr('Set a completed job card id (from job cards section).')
       return
     }
@@ -737,7 +925,7 @@ function useArmsAppState() {
         method: 'POST',
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as { id: number; invoiceNumber: string }
       setBillingInvoiceId(String(row.id))
       setBillingMsg(`Invoice ${row.invoiceNumber} created`)
@@ -759,7 +947,7 @@ function useArmsAppState() {
         method: 'POST',
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as { id: number; packageReference: string }
       setBillingWarrantyPackId(String(row.id))
       setBillingMsg(`Warranty pack ${row.packageReference} generated`)
@@ -785,6 +973,16 @@ function useArmsAppState() {
       if (!opts?.silent) {
         setAnalyticsErr(null)
         setAnalyticsMsg(null)
+      }
+      const ap = analyticsKpiQueryPartsSchema.safeParse({
+        branchId: analyticsBranchFilter.trim() || undefined,
+        from: analyticsFrom.trim() || undefined,
+        to: analyticsTo.trim() || undefined,
+        limit: 1000,
+      })
+      if (!ap.success) {
+        if (!opts?.silent) setAnalyticsErr(formatZodError(ap.error))
+        return
       }
       try {
         const kpiQs = new URLSearchParams()
@@ -821,6 +1019,45 @@ function useArmsAppState() {
     [base, authHeaders, analyticsBranchFilter, analyticsFrom, analyticsTo],
   )
 
+  const downloadAnalyticsKpiCsv = async () => {
+    setAnalyticsErr(null)
+    setAnalyticsMsg(null)
+    const ap = analyticsKpiQueryPartsSchema.safeParse({
+      branchId: analyticsBranchFilter.trim() || undefined,
+      from: analyticsFrom.trim() || undefined,
+      to: analyticsTo.trim() || undefined,
+      limit: 1000,
+    })
+    if (!ap.success) {
+      setAnalyticsErr(formatZodError(ap.error))
+      return
+    }
+    try {
+      const kpiQs = new URLSearchParams()
+      const b = analyticsBranchFilter.trim()
+      if (b) kpiQs.set('branchId', b)
+      const f = analyticsFrom.trim()
+      if (f) kpiQs.set('from', f)
+      const t = analyticsTo.trim()
+      if (t) kpiQs.set('to', t)
+      kpiQs.set('limit', '1000')
+      kpiQs.set('format', 'csv')
+      const res = await armsFetch(`${base}/api/v1/analytics-reporting/kpis?${kpiQs}`, { headers: authHeaders })
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'arms-kpis-snapshot.csv'
+      a.rel = 'noopener'
+      a.click()
+      URL.revokeObjectURL(url)
+      setAnalyticsMsg('KPI snapshot CSV downloaded')
+    } catch (e) {
+      setAnalyticsErr(e instanceof Error ? e.message : 'CSV export failed')
+    }
+  }
+
   useEffect(() => {
     if (!analyticsLive || !canUseAuthenticatedApi) return
     const ac = new AbortController()
@@ -853,16 +1090,21 @@ function useArmsAppState() {
     format: 'html' | 'pdf',
   ) => {
     setBillingErr(null)
+    const fmt = billingDocumentFormatSchema.safeParse(format)
+    if (!fmt.success) {
+      setBillingErr(formatZodError(fmt.error))
+      return
+    }
     try {
       const path =
         kind === 'invoice'
           ? `billing-warranty/invoices/${id}/document`
           : `billing-warranty/warranty-packs/${id}/document`
       const res = await armsFetch(
-        `${base}/api/v1/${path}?${new URLSearchParams({ format })}`,
+        `${base}/api/v1/${path}?${new URLSearchParams({ format: fmt.data })}`,
         { headers: authHeaders },
       )
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -898,15 +1140,23 @@ function useArmsAppState() {
   const loadComplianceAuditEvents = async (opts?: { limit?: number; eventType?: string }) => {
     setComplianceErr(null)
     setComplianceMsg(null)
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200)
+    const cp = complianceAuditQuerySchema.safeParse({
+      limit,
+      eventType: opts?.eventType?.trim() || undefined,
+    })
+    if (!cp.success) {
+      setComplianceErr(formatZodError(cp.error))
+      return
+    }
     try {
-      const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200)
-      const params = new URLSearchParams({ limit: String(limit) })
-      const et = opts?.eventType?.trim()
+      const params = new URLSearchParams({ limit: String(cp.data.limit) })
+      const et = cp.data.eventType
       if (et) params.set('eventType', et)
       const res = await armsFetch(`${base}/api/v1/compliance/audit-events?${params}`, {
         headers: authHeaders,
       })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       setComplianceAudit((await res.json()) as ComplianceAuditEventsPayload)
       setComplianceMsg('Audit events loaded')
     } catch (e) {
@@ -921,6 +1171,7 @@ function useArmsAppState() {
     roadmap,
     branches,
     hasApiKey: canUseAuthenticatedApi,
+    canUseAuthenticatedApi,
     uiRole,
     accessToken,
     sessionUser,
@@ -986,6 +1237,7 @@ function useArmsAppState() {
     setJobSearchQ,
     jobSearchHits,
     dashboard,
+    workshopDirectory,
     workshopLive,
     setWorkshopLive,
     workshopUpdatedAt,
@@ -1052,14 +1304,17 @@ function useArmsAppState() {
     startJobCard,
     searchJobCards,
     loadWorkshopDashboard,
+    loadWorkshopDirectory,
     createPart,
     upsertStock,
     loadInventory,
+    sendLowStockDigestEmail,
     createTransfer,
     transitionTransfer,
     createInvoiceFromJob,
     generateWarrantyFromInvoice,
     loadAnalytics,
+    downloadAnalyticsKpiCsv,
     loadComplianceEvidence,
     loadComplianceAuditEvents,
   }

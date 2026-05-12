@@ -38,7 +38,7 @@ The guide is designed for systematic, incremental agile delivery over 26 weeks w
 | Digital job card + live dashboard for assignment/status/bays | FR2 + FR3 + visibility gaps in process analysis | Job Lifecycle + Workshop Dashboard | Sprints 4-7 | End-to-end status trace with timestamps and role attribution |
 | Inventory monitoring + low-stock + stock transfers | FR4 + bottleneck findings on parts coordination | Inventory & Parts Fulfillment | Sprints 6-9 | Real-time stock view, branch transfer request/approval workflow functional |
 | Automated invoice + standardized warranty docs | FR5 + FR6 + warranty documentation weaknesses | Billing & Warranty | Sprints 8-11 | Invoice generated from closed job card; warranty pack generated with audit fields |
-| KPI dashboard for cycle time, bay use, parts usage | FR7 + NFR performance/reporting | Analytics & Reporting | Sprints 10-12 | Management dashboard with agreed KPI tiles and exportable summary |
+| KPI dashboard for cycle time, bay use, parts usage | FR7 + NFR performance/reporting | Analytics & Reporting | Sprints 10-12 | KPI tiles, **CSV export**, billing-based parts coverage plus **job part issue quantities** in the job sample, streamable summaries |
 | AuthN/AuthZ + audit logs | FR8 + security NFR | Security Foundation | Sprints 1-3 and hardening in 12-13 | RBAC enforcement + privileged actions audited |
 
 ## 4) Target Architecture (Node + React + SQLite)
@@ -262,6 +262,14 @@ This section ties **FR8 / security NFR** expectations to the running NestJS + Re
 
 - Secrets and toggles (`ARMS_JWT_SECRET`, `ARMS_API_KEY`, `ARMS_ALLOW_HEADER_AUTH`, `PORT`, `CORS_ORIGIN`, MFA settings) are **environment-driven** per §2.3 and §4.4.
 - If `PORT` is busy and `PORT_AUTO_INCREMENT=true`, the API may bind to `PORT+1`; point the SPA at that origin. For **local Vite dev**, you can omit `VITE_API_BASE_URL` and use the default **same-origin `/api` proxy** (`VITE_DEV_PROXY_TARGET` defaults to `http://localhost:3000`), or set an explicit `VITE_API_BASE_URL` instead.
+
+#### 16.3.1 Dashboard UI toggles (operator vs developer)
+
+By default the signed-in dashboard hides internal implementation chrome. In `frontend/.env` (see `frontend/.env.example`):
+
+- **`VITE_SHOW_MODULE_ROADMAP=true`** — shows the **Module Delivery Tracker** (data from `GET /api/v1/roadmap/modules`) for demos or engineering visibility.
+- **`VITE_SHOW_API_STATUS=true`** — shows the **API health** strip when the backend is healthy; loading and error states remain visible without this flag.
+- **`VITE_SHOW_ARMS_DEV_AUTH_NOTES=true`** — shows detailed **JWT vs legacy API key / Vite proxy** copy in the dashboard auth panel and other developer-only disclosure blocks; keep **unset** for a clean operator-facing UI.
 
 ### 16.4 Frontend code layout (SPA)
 

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,9 +11,12 @@ import { Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
 import { assertBranchAllowed } from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
+import type { WarrantyClaimStatus } from './billing-warranty.types';
 import { JobCardsService } from '../job-cards/job-cards.service';
+import { TransitionWarrantyClaimDto } from './dto/transition-warranty-claim.dto';
 import { InvoiceEntity } from './entities/invoice.entity';
 import { InvoiceLineItemEntity } from './entities/invoice-line-item.entity';
+import { WarrantyClaimEntity } from './entities/warranty-claim.entity';
 import { WarrantyPackageEntity } from './entities/warranty-package.entity';
 import PDFDocument from 'pdfkit';
 
@@ -45,6 +49,33 @@ function escapeHtml(value: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
+const WARRANTY_CLAIM_TRANSITIONS: Record<
+  WarrantyClaimStatus,
+  WarrantyClaimStatus[]
+> = {
+  submitted: ['under_review', 'withdrawn'],
+  under_review: ['approved', 'rejected'],
+  approved: [],
+  rejected: [],
+  withdrawn: [],
+};
+
+function canApproveOrRejectWarrantyClaim(auth: AuthContext): boolean {
+  return ['finance', 'finance_approver', 'admin', 'system_supervisor'].includes(
+    auth.role,
+  );
+}
+
+function canAdvanceSubmittedWarrantyClaim(auth: AuthContext): boolean {
+  return [
+    'service_manager',
+    'admin',
+    'system_supervisor',
+    'finance',
+    'finance_approver',
+  ].includes(auth.role);
+}
+
 @Injectable()
 export class BillingWarrantyService {
   constructor(
@@ -54,6 +85,8 @@ export class BillingWarrantyService {
     private readonly lineItemRepository: Repository<InvoiceLineItemEntity>,
     @InjectRepository(WarrantyPackageEntity)
     private readonly warrantyRepository: Repository<WarrantyPackageEntity>,
+    @InjectRepository(WarrantyClaimEntity)
+    private readonly warrantyClaimRepository: Repository<WarrantyClaimEntity>,
     private readonly jobCardsService: JobCardsService,
     private readonly auditGovernanceService: AuditGovernanceService,
     private readonly configService: ConfigService,
@@ -281,7 +314,7 @@ export class BillingWarrantyService {
   ): Promise<WarrantyPackageEntity> {
     const row = await this.warrantyRepository.findOne({
       where: { id },
-      relations: ['invoice', 'jobCard'],
+      relations: ['invoice', 'jobCard', 'claims'],
     });
     if (!row) {
       throw new NotFoundException(`Warranty package ${id} not found.`);
@@ -296,13 +329,121 @@ export class BillingWarrantyService {
   ): Promise<WarrantyPackageEntity | null> {
     const row = await this.warrantyRepository.findOne({
       where: { invoiceId },
-      relations: ['invoice', 'jobCard'],
+      relations: ['invoice', 'jobCard', 'claims'],
     });
     if (!row) {
       return null;
     }
     assertBranchAllowed(auth, row.invoice.branchId, 'billing');
     return row;
+  }
+
+  async createWarrantyClaimFromPackage(
+    warrantyPackageId: number,
+    auth: AuthContext,
+  ): Promise<WarrantyClaimEntity> {
+    const pack = await this.findWarrantyPackage(warrantyPackageId, auth);
+    const existing = await this.warrantyClaimRepository.findOne({
+      where: { warrantyPackageId: pack.id },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Warranty claim already exists for package ${pack.id}.`,
+      );
+    }
+    let claim = this.warrantyClaimRepository.create({
+      warrantyPackageId: pack.id,
+      status: 'submitted',
+      rejectionReason: null,
+      resolvedAt: null,
+    });
+    claim = await this.warrantyClaimRepository.save(claim);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'warranty_claim_created',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `billing-warranty/warranty-claims/${claim.id}`,
+      details: JSON.stringify({
+        warrantyPackageId: pack.id,
+        packageReference: pack.packageReference,
+      }),
+    });
+    return this.findWarrantyClaim(claim.id, auth);
+  }
+
+  async findWarrantyClaim(
+    id: number,
+    auth: AuthContext,
+  ): Promise<WarrantyClaimEntity> {
+    const row = await this.warrantyClaimRepository.findOne({
+      where: { id },
+      relations: ['warrantyPackage', 'warrantyPackage.invoice'],
+    });
+    if (!row) {
+      throw new NotFoundException(`Warranty claim ${id} not found.`);
+    }
+    assertBranchAllowed(
+      auth,
+      row.warrantyPackage.invoice.branchId,
+      'billing',
+    );
+    return row;
+  }
+
+  async transitionWarrantyClaim(
+    id: number,
+    dto: TransitionWarrantyClaimDto,
+    auth: AuthContext,
+  ): Promise<WarrantyClaimEntity> {
+    const claim = await this.findWarrantyClaim(id, auth);
+    const current = claim.status;
+    const next = dto.toStatus as WarrantyClaimStatus;
+    const allowed = WARRANTY_CLAIM_TRANSITIONS[current];
+    if (!allowed.includes(next)) {
+      throw new BadRequestException(
+        `Cannot transition warranty claim from ${current} to ${next}.`,
+      );
+    }
+    if (next === 'approved' || next === 'rejected') {
+      if (!canApproveOrRejectWarrantyClaim(auth)) {
+        throw new ForbiddenException(
+          'Only finance or administrator roles may approve or reject a warranty claim.',
+        );
+      }
+    }
+    if (next === 'under_review' || next === 'withdrawn') {
+      if (!canAdvanceSubmittedWarrantyClaim(auth)) {
+        throw new ForbiddenException(
+          'You are not allowed to change this warranty claim status.',
+        );
+      }
+    }
+    if (next === 'rejected') {
+      const reason = dto.rejectionReason?.trim() ?? '';
+      if (!reason) {
+        throw new BadRequestException(
+          'rejectionReason is required when rejecting a warranty claim.',
+        );
+      }
+      claim.rejectionReason = reason;
+    } else {
+      claim.rejectionReason = null;
+    }
+    claim.status = next;
+    if (next === 'approved' || next === 'rejected') {
+      claim.resolvedAt = new Date();
+    } else {
+      claim.resolvedAt = null;
+    }
+    await this.warrantyClaimRepository.save(claim);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'warranty_claim_transition',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `billing-warranty/warranty-claims/${id}`,
+      details: JSON.stringify({ from: current, to: next }),
+    });
+    return this.findWarrantyClaim(id, auth);
   }
 
   async getInvoiceDocumentHtml(id: number, auth: AuthContext): Promise<string> {
@@ -382,6 +523,18 @@ export class BillingWarrantyService {
       checklist = [];
     }
     const items = checklist.map((c) => `<li>${escapeHtml(c)}</li>`).join('');
+    const claim = pack.claims?.[0];
+    const claimBlock = claim
+      ? `<h2>Warranty claim</h2><p><strong>Claim id:</strong> ${escapeHtml(claim.id)}<br/><strong>Status:</strong> ${escapeHtml(claim.status)}${
+          claim.resolvedAt
+            ? `<br/><strong>Resolved:</strong> ${escapeHtml(claim.resolvedAt.toISOString())}`
+            : ''
+        }${
+          claim.rejectionReason
+            ? `<br/><strong>Rejection reason:</strong> ${escapeHtml(claim.rejectionReason)}`
+            : ''
+        }</p>`
+      : '<p><em>No warranty claim on file yet.</em></p>';
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(pack.packageReference)}</title>
 <style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto}h1{font-size:1.25rem}ul{line-height:1.5}</style></head><body>
 <h1>Warranty evidence — ${escapeHtml(pack.packageReference)}</h1>
@@ -389,6 +542,7 @@ export class BillingWarrantyService {
 <strong>Job card:</strong> ${escapeHtml(inv.jobCard?.cardNumber ?? String(pack.jobCardId))}<br/>
 <strong>Customer:</strong> ${escapeHtml(inv.customer.fullName)}<br/>
 <strong>Vehicle:</strong> ${escapeHtml(inv.vehicle.registrationPlate)}</p>
+${claimBlock}
 <h2>Checklist</h2><ul>${items}</ul>
 <pre style="background:#f6f6f6;padding:12px;overflow:auto;font-size:12px">${escapeHtml(pack.evidenceJson)}</pre>
 <p style="color:#666;font-size:0.85rem">Generated by ARMS — ${escapeHtml(new Date().toISOString())}</p>
@@ -405,6 +559,7 @@ export class BillingWarrantyService {
     } catch {
       checklist = [];
     }
+    const claim = pack.claims?.[0];
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ margin: 50 });
       const chunks: Buffer[] = [];
@@ -421,6 +576,22 @@ export class BillingWarrantyService {
       doc.text(`Customer: ${inv.customer.fullName}`);
       doc.text(`Vehicle: ${inv.vehicle.registrationPlate}`);
       doc.moveDown();
+      if (claim) {
+        doc.fontSize(12).text('Warranty claim', { underline: true });
+        doc.fontSize(10).text(`Claim id: ${claim.id}`);
+        doc.text(`Status: ${claim.status}`);
+        if (claim.resolvedAt) {
+          doc.text(`Resolved: ${claim.resolvedAt.toISOString()}`);
+        }
+        if (claim.rejectionReason) {
+          doc.text(`Rejection reason: ${claim.rejectionReason}`);
+        }
+        doc.moveDown();
+      } else {
+        doc.fontSize(10).fillColor('#666').text('No warranty claim on file yet.');
+        doc.fillColor('#000');
+        doc.moveDown();
+      }
       doc.fontSize(12).text('Checklist', { underline: true });
       for (const line of checklist) {
         doc.fontSize(10).text(`• ${line}`);

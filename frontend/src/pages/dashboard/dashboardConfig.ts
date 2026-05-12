@@ -17,7 +17,7 @@ export const DASHBOARD_NAV_ENTRIES = [
   { id: 'billing' as const, label: 'Billing & Warranty' },
   { id: 'analytics' as const, label: 'Analytics' },
   { id: 'compliance' as const, label: 'Compliance' },
-  { id: 'staffAccounts' as const, label: 'Staff accounts' },
+  { id: 'staffAccounts' as const, label: 'Staff' },
 ] as const
 
 export function normalizeSection(raw: string | undefined): ArmsModule | null {
@@ -27,4 +27,13 @@ export function normalizeSection(raw: string | undefined): ArmsModule | null {
 
 export function getVisibleNavModules(role: ArmsRole | null) {
   return DASHBOARD_NAV_ENTRIES.filter((m) => canAccessModule(role, m.id))
+}
+
+/** Human-readable role label for dashboard chrome (e.g. `service_manager` → "Service Manager"). */
+export function formatArmsRoleDisplay(role: string): string {
+  return role
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ')
 }

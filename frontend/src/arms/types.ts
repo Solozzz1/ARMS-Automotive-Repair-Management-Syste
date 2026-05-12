@@ -76,6 +76,13 @@ export type WorkshopDashboard = {
   technicianWorkload?: Array<{ technicianId: string; activeCards: number }>
 }
 
+export type WorkshopDirectoryPayload = {
+  branchId: number | null
+  technicianIdsRecent: string[]
+  bayOptions: Array<{ label: string; value: string }>
+  bayCapacity: number
+}
+
 export type CrossBranchProfile = {
   customer: CustomerRow & { email?: string | null }
   vehicles: Array<{
@@ -119,7 +126,8 @@ export type ServiceHistoryResponse = {
   scope: 'customer' | 'vehicle'
   customerId: number
   vehicleId: number | null
-  branchFilterApplied: number | null
+  /** null = timeline lists jobs from all branches (touchpoint RBAC; see API docs). */
+  jobBranchFilterApplied: number | null
   timeline: ServiceHistoryTimelineEntry[]
 }
 
@@ -196,6 +204,7 @@ export type AnalyticsKpiPayload = {
     bayUtilizationPercentage: number
     partsStockOutIncidenceRate: number
     partsBilledJobCoveragePercent: number
+    partsQuantityIssuedToJobsInSample: number
     warrantyClaimRejectionRate: number
     invoiceTurnaroundTimeMinutes: number
     fleetBillingConsolidationCycleTimeMinutes: number

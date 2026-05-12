@@ -19,6 +19,7 @@ import {
 } from './customer-vehicle.roles';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { RequiredSearchQQueryDto } from '../common/dto/text-search.query.dto';
 import { CustomersService } from './customers.service';
 import { VehiclesService } from './vehicles.service';
 
@@ -38,8 +39,8 @@ export class VehiclesController {
 
   @Get('search')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
-    return this.vehiclesService.search(q ?? '', req.authContext!);
+  search(@Query() query: RequiredSearchQQueryDto, @Req() req: RequestWithAuth) {
+    return this.vehiclesService.search(query.q, req.authContext!);
   }
 
   @Get(':id/service-history')

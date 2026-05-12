@@ -1,52 +1,83 @@
+import { showArmsDevAuthNotes } from '../devUi'
 import type { ArmsAppViewModel } from '../useArmsApp'
+import { Field } from '../ui/Field'
+import { InlineAlert } from '../ui/InlineAlert'
 
 type Props = { vm: ArmsAppViewModel }
 
 type ExtendedProps = Props & { canWrite: boolean }
 
 export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
+  const devNotes = showArmsDevAuthNotes()
   return (
-    <section className="intake">
-      <h2>Customer and vehicle intake (Sprint 3)</h2>
-      {!vm.hasApiKey && (
-        <p className="hint">
-          Sign in with JWT (or use the inline auth panel), or enable legacy headers:{' '}
-          <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code> and <code>VITE_ARMS_API_KEY</code>{' '}
-          matching backend <code>ARMS_API_KEY</code>, then reload.
-        </p>
-      )}
-      {vm.hasApiKey && (
+    <section className="intake dashboard-panel">
+      <h2>Customer and vehicle intake</h2>
+      {!vm.canUseAuthenticatedApi && (
         <>
           <p className="hint">
-            Uses versioned API with auth headers. Seed branches include HQ (id 1) and BR-02 (id 2).
+            Sign in using the account panel at the top of the dashboard, or ask your administrator if data does not
+            load.
           </p>
+          {devNotes && (
+            <details className="auth-dev-details">
+              <summary>Developer: SPA auth configuration</summary>
+              <p className="hint">
+                Enable legacy headers with <code>VITE_ARMS_USE_LEGACY_API_KEY_HEADERS=true</code> and{' '}
+                <code>VITE_ARMS_API_KEY</code> matching backend <code>ARMS_API_KEY</code>, then reload.
+              </p>
+            </details>
+          )}
+        </>
+      )}
+      {vm.canUseAuthenticatedApi && (
+        <>
+          <p className="hint">Sample data includes HQ and BR-02 branches.</p>
           {canWrite ? (
             <>
               <fieldset>
                 <legend>New customer</legend>
                 <div className="grid">
-                  <label>
-                    Branch
-                    <select value={vm.custBranchId} onChange={(e) => vm.setCustBranchId(e.target.value)}>
+                  <Field id="arms-cust-branch" label="Branch">
+                    <select
+                      id="arms-cust-branch"
+                      value={vm.custBranchId}
+                      onChange={(e) => vm.setCustBranchId(e.target.value)}
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    >
                       {vm.branches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.code} — {b.name}
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label>
-                    Full name
-                    <input value={vm.fullName} onChange={(e) => vm.setFullName(e.target.value)} />
-                  </label>
-                  <label>
-                    Phone
-                    <input value={vm.phone} onChange={(e) => vm.setPhone(e.target.value)} />
-                  </label>
-                  <label>
-                    Email (optional)
-                    <input value={vm.email} onChange={(e) => vm.setEmail(e.target.value)} />
-                  </label>
+                  </Field>
+                  <Field id="arms-cust-name" label="Full name">
+                    <input
+                      id="arms-cust-name"
+                      value={vm.fullName}
+                      onChange={(e) => vm.setFullName(e.target.value)}
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-cust-phone" label="Phone">
+                    <input
+                      id="arms-cust-phone"
+                      value={vm.phone}
+                      onChange={(e) => vm.setPhone(e.target.value)}
+                      inputMode="tel"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-cust-email" label="Email (optional)">
+                    <input
+                      id="arms-cust-email"
+                      type="email"
+                      value={vm.email}
+                      onChange={(e) => vm.setEmail(e.target.value)}
+                      autoComplete="off"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
                 </div>
                 <div className="actions">
                   <button type="button" onClick={() => void vm.createCustomer()}>
@@ -58,44 +89,73 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
               <fieldset>
                 <legend>New vehicle</legend>
                 <div className="grid">
-                  <label>
-                    Customer id
+                  <Field id="arms-veh-cust-id" label="Customer id">
                     <input
+                      id="arms-veh-cust-id"
                       value={vm.lastCustomerId}
                       onChange={(e) => vm.setLastCustomerId(e.target.value)}
                       placeholder="From last create"
+                      inputMode="numeric"
+                      aria-invalid={Boolean(vm.intakeErr)}
                     />
-                  </label>
-                  <label>
-                    Branch
-                    <select value={vm.vehBranchId} onChange={(e) => vm.setVehBranchId(e.target.value)}>
+                  </Field>
+                  <Field id="arms-veh-branch" label="Branch">
+                    <select
+                      id="arms-veh-branch"
+                      value={vm.vehBranchId}
+                      onChange={(e) => vm.setVehBranchId(e.target.value)}
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    >
                       {vm.branches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.code} — {b.name}
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label>
-                    Registration plate
-                    <input value={vm.plate} onChange={(e) => vm.setPlate(e.target.value)} />
-                  </label>
-                  <label>
-                    VIN (optional)
-                    <input value={vm.vin} onChange={(e) => vm.setVin(e.target.value)} />
-                  </label>
-                  <label>
-                    Make
-                    <input value={vm.make} onChange={(e) => vm.setMake(e.target.value)} />
-                  </label>
-                  <label>
-                    Model
-                    <input value={vm.model} onChange={(e) => vm.setModel(e.target.value)} />
-                  </label>
-                  <label>
-                    Year (optional)
-                    <input value={vm.year} onChange={(e) => vm.setYear(e.target.value)} />
-                  </label>
+                  </Field>
+                  <Field id="arms-veh-plate" label="Registration plate">
+                    <input
+                      id="arms-veh-plate"
+                      value={vm.plate}
+                      onChange={(e) => vm.setPlate(e.target.value)}
+                      autoCapitalize="characters"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-veh-vin" label="VIN (optional)">
+                    <input
+                      id="arms-veh-vin"
+                      value={vm.vin}
+                      onChange={(e) => vm.setVin(e.target.value)}
+                      autoComplete="off"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-veh-make" label="Make">
+                    <input
+                      id="arms-veh-make"
+                      value={vm.make}
+                      onChange={(e) => vm.setMake(e.target.value)}
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-veh-model" label="Model">
+                    <input
+                      id="arms-veh-model"
+                      value={vm.model}
+                      onChange={(e) => vm.setModel(e.target.value)}
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                  <Field id="arms-veh-year" label="Year (optional)">
+                    <input
+                      id="arms-veh-year"
+                      value={vm.year}
+                      onChange={(e) => vm.setYear(e.target.value)}
+                      inputMode="numeric"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
                 </div>
                 <div className="actions">
                   <button type="button" onClick={() => void vm.createVehicle()}>
@@ -105,16 +165,26 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
               </fieldset>
             </>
           ) : (
-            <p className="hint">Your role is read-only for customer and vehicle intake changes.</p>
+            <p className="hint">
+              Your role can view customer and vehicle data here; creating or editing records requires a service advisor
+              or manager (or administrator). Contact your supervisor if you need different access.
+            </p>
           )}
+
+          {vm.intakeErr ? <InlineAlert kind="error">{vm.intakeErr}</InlineAlert> : null}
+          {vm.intakeMsg ? <InlineAlert kind="success">{vm.intakeMsg}</InlineAlert> : null}
 
           <fieldset>
             <legend>Cross-branch customer search</legend>
             <div className="grid">
-              <label>
-                Query (name or phone)
-                <input value={vm.searchQ} onChange={(e) => vm.setSearchQ(e.target.value)} />
-              </label>
+              <Field id="arms-cust-search-q" label="Query (name or phone)">
+                <input
+                  id="arms-cust-search-q"
+                  value={vm.searchQ}
+                  onChange={(e) => vm.setSearchQ(e.target.value)}
+                  aria-invalid={Boolean(vm.intakeErr)}
+                />
+              </Field>
             </div>
             <div className="actions">
               <button type="button" onClick={() => void vm.runSearch()}>
@@ -135,19 +205,23 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
 
           <fieldset>
             <legend>Retrieve customer record</legend>
-            <p className="hint">
-              Loads <code>GET /customers/:id</code> with nested vehicles (register/update via API; this is the
-              guided retrieve path for objective 1).
-            </p>
+            <p className="hint">Load a full customer profile including vehicles on file.</p>
+            {devNotes && (
+              <p className="hint">
+                API: <code>GET /api/v1/customers/:id</code> (nested vehicles).
+              </p>
+            )}
             <div className="grid">
-              <label>
-                Customer id
+              <Field id="arms-cust-profile-id" label="Customer id">
                 <input
+                  id="arms-cust-profile-id"
                   value={vm.profileCustomerId}
                   onChange={(e) => vm.setProfileCustomerId(e.target.value)}
                   placeholder="From search, last create, or type id"
+                  inputMode="numeric"
+                  aria-invalid={Boolean(vm.intakeErr)}
                 />
-              </label>
+              </Field>
             </div>
             <div className="actions">
               <button type="button" onClick={() => void vm.loadCustomerDetail()}>
@@ -162,9 +236,7 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
                   {vm.customerDetail.branch ? ` — ${vm.customerDetail.branch.code}` : ''} — id{' '}
                   {vm.customerDetail.id}
                 </p>
-                <h3 className="hint" style={{ marginTop: '10px' }}>
-                  Vehicles on file
-                </h3>
+                <h3 className="dashboard-subheading">Vehicles on file</h3>
                 {(vm.customerDetail.vehicles?.length ?? 0) === 0 ? (
                   <p className="hint">No vehicles yet.</p>
                 ) : (
@@ -183,23 +255,31 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
 
           <fieldset>
             <legend>Cross-branch profile and service history</legend>
+            <p className="hint">
+              After you have a touchpoint at your branch, service history lists job cards from every branch for that
+              customer; invoice and warranty line detail still follow finance branch rules.
+            </p>
             <div className="grid">
-              <label>
-                Customer id (profile / history)
+              <Field id="arms-cust-hist-profile-id" label="Customer id (profile / history)">
                 <input
+                  id="arms-cust-hist-profile-id"
                   value={vm.profileCustomerId}
                   onChange={(e) => vm.setProfileCustomerId(e.target.value)}
                   placeholder="Same id as above, or from search"
+                  inputMode="numeric"
+                  aria-invalid={Boolean(vm.intakeErr)}
                 />
-              </label>
-              <label>
-                Vehicle id (optional — vehicle-scoped history)
+              </Field>
+              <Field id="arms-cust-hist-veh-id" label="Vehicle id (optional — vehicle-scoped history)">
                 <input
+                  id="arms-cust-hist-veh-id"
                   value={vm.historyVehicleId}
                   onChange={(e) => vm.setHistoryVehicleId(e.target.value)}
                   placeholder="From profile vehicles list"
+                  inputMode="numeric"
+                  aria-invalid={Boolean(vm.intakeErr)}
                 />
-              </label>
+              </Field>
             </div>
             <div className="actions">
               <button type="button" onClick={() => void vm.loadCrossBranchProfile()}>
@@ -282,12 +362,6 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
           </fieldset>
         </>
       )}
-      {vm.intakeErr && (
-        <p className="msg error" role="alert">
-          {vm.intakeErr}
-        </p>
-      )}
-      {vm.intakeMsg && <p className="msg">{vm.intakeMsg}</p>}
     </section>
   )
 }

@@ -4,11 +4,13 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { InvoiceEntity } from './invoice.entity';
 import { JobCardEntity } from '../../job-cards/entities/job-card.entity';
 import type { WarrantyPackageStatus } from '../billing-warranty.types';
+import { WarrantyClaimEntity } from './warranty-claim.entity';
 
 @Entity({ name: 'warranty_packages' })
 export class WarrantyPackageEntity {
@@ -48,4 +50,7 @@ export class WarrantyPackageEntity {
 
   @CreateDateColumn({ type: 'datetime', name: 'generated_at' })
   generatedAt!: Date;
+
+  @OneToMany(() => WarrantyClaimEntity, (c) => c.warrantyPackage)
+  claims?: WarrantyClaimEntity[];
 }

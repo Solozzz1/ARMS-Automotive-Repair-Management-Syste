@@ -1,4 +1,6 @@
 import { INestApplication } from '@nestjs/common';
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { createE2eApplication } from './bootstrap-e2e-app';
@@ -33,6 +35,8 @@ describe('AnalyticsReporting (e2e)', () => {
     expect(kpis.body.kpis).toHaveProperty('bayUtilizationPercentage');
     expect(kpis.body.kpis).toHaveProperty('partsStockOutIncidenceRate');
     expect(kpis.body.kpis).toHaveProperty('partsBilledJobCoveragePercent');
+    expect(kpis.body.kpis).toHaveProperty('partsQuantityIssuedToJobsInSample');
+    expect(kpis.body.kpis).toHaveProperty('warrantyClaimRejectionRate');
     expect(kpis.body.kpis).toHaveProperty('invoiceTurnaroundTimeMinutes');
     expect(kpis.body).toHaveProperty('query');
     expect(kpis.body.kpis).toHaveProperty('userAdoptionByRole');
@@ -61,9 +65,22 @@ describe('AnalyticsReporting (e2e)', () => {
     expect(first.payload?.kpis?.meanRepairCycleTimeMinutes).toBeDefined();
   });
 
+  it('exports KPI snapshot as CSV when format=csv', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/kpis')
+      .query({ format: 'csv', limit: 50 })
+      .set(auth())
+      .expect(200);
+    expect(res.headers['content-type']).toMatch(/csv/i);
+    expect(res.text).toContain('meanRepairCycleTimeMinutes');
+  });
+
   it('returns 400 for invalid from on KPI stream', async () => {
     await app.listen(0);
-    const addr = app.getHttpServer().address();
+    const addr = (app.getHttpServer() as Server).address() as
+      | AddressInfo
+      | string
+      | null;
     if (addr == null || typeof addr === 'string') throw new Error('address');
     const res = await fetch(
       `http://127.0.0.1:${addr.port}/api/v1/analytics-reporting/kpis/stream?from=not-a-date`,

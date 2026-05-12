@@ -20,6 +20,7 @@ import {
 } from './customer-vehicle.roles';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { RequiredSearchQQueryDto } from '../common/dto/text-search.query.dto';
 
 @Controller({ path: 'customers', version: '1' })
 export class CustomersController {
@@ -34,8 +35,8 @@ export class CustomersController {
 
   @Get('search')
   @Roles(...CUSTOMER_VEHICLE_READ_ROLES)
-  search(@Query('q') q: string, @Req() req: RequestWithAuth) {
-    return this.customersService.search(q ?? '', req.authContext!);
+  search(@Query() query: RequiredSearchQQueryDto, @Req() req: RequestWithAuth) {
+    return this.customersService.search(query.q, req.authContext!);
   }
 
   @Get('cross-branch/:id')
