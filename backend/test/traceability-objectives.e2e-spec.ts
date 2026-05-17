@@ -146,7 +146,7 @@ describe('Traceability objectives (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/job-cards/${jobId}/transition`)
       .set(auth('service_manager', 'trace-mgr'))
-      .send({ toStatus: 'completed' })
+      .send({ toStatus: 'completed', billedLaborHours: 1.5 })
       .expect(201);
     const invRes = await request(app.getHttpServer())
       .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobId}`)

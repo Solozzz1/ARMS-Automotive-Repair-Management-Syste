@@ -127,9 +127,12 @@ export type ArmsAction =
   | 'customerVehicleWrite'
   | 'jobCardWrite'
   | 'jobCardTransition'
+  | 'jobCardPartIssue'
   | 'inventoryWrite'
   | 'inventoryTransferApprove'
   | 'billingWrite'
+  | 'billingApprove'
+  | 'warrantyClaimTransition'
   | 'staffAccountsWrite'
 
 function roleIn(role: ArmsRole, list: readonly ArmsRole[]): boolean {
@@ -204,6 +207,14 @@ const JOB_CARD_TRANSITION: readonly ArmsRole[] = [
   'system_supervisor',
 ]
 
+/** Matches backend `JOB_CARD_PART_ISSUE_ROLES`. */
+const JOB_CARD_PART_ISSUE: readonly ArmsRole[] = [
+  'parts_team',
+  'service_manager',
+  'admin',
+  'system_supervisor',
+]
+
 const INVENTORY_WRITE: readonly ArmsRole[] = [
   'parts_team',
   'service_manager',
@@ -219,6 +230,22 @@ const INVENTORY_TRANSFER_APPROVE: readonly ArmsRole[] = [
 ]
 
 const BILLING_WRITE: readonly ArmsRole[] = [
+  'finance',
+  'finance_approver',
+  'service_manager',
+  'admin',
+  'system_supervisor',
+]
+
+const BILLING_APPROVE: readonly ArmsRole[] = [
+  'finance',
+  'finance_approver',
+  'admin',
+  'system_supervisor',
+]
+
+/** Matches backend `WARRANTY_CLAIM_TRANSITION_ROLES`. */
+const WARRANTY_CLAIM_TRANSITION: readonly ArmsRole[] = [
   'finance',
   'finance_approver',
   'service_manager',
@@ -247,12 +274,18 @@ export function canPerformAction(
       return roleIn(role, JOB_CARD_WRITE)
     case 'jobCardTransition':
       return roleIn(role, JOB_CARD_TRANSITION)
+    case 'jobCardPartIssue':
+      return roleIn(role, JOB_CARD_PART_ISSUE)
     case 'inventoryWrite':
       return roleIn(role, INVENTORY_WRITE)
     case 'inventoryTransferApprove':
       return roleIn(role, INVENTORY_TRANSFER_APPROVE)
     case 'billingWrite':
       return roleIn(role, BILLING_WRITE)
+    case 'billingApprove':
+      return roleIn(role, BILLING_APPROVE)
+    case 'warrantyClaimTransition':
+      return roleIn(role, WARRANTY_CLAIM_TRANSITION)
     case 'staffAccountsWrite':
       return roleIn(role, STAFF_ACCOUNTS_WRITE)
     default:

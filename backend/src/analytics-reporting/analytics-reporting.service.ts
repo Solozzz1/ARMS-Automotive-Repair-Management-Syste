@@ -400,4 +400,168 @@ export class AnalyticsReportingService {
     }
     return summaries;
   }
+
+  async listInvoicesForFinanceExport(
+    auth: AuthContext,
+    query: AnalyticsKpiQuery,
+  ): Promise<InvoiceEntity[]> {
+    const branchId = query.branchId;
+    const from = query.from;
+    const to = query.to;
+    const limit = Math.min(Math.max(query.limit ?? 2000, 1), 5000);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const effectiveBranch = resolveQueryBranchId(auth, branchId, 'analytics');
+    const qb = this.invoiceRepository
+      .createQueryBuilder('inv')
+      .leftJoinAndSelect('inv.customer', 'customer')
+      .leftJoinAndSelect('inv.lineItems', 'lines')
+      .orderBy('inv.id', 'DESC')
+      .skip(offset)
+      .take(limit);
+    if (effectiveBranch != null) {
+      qb.where('inv.branchId = :bid', { bid: effectiveBranch });
+    }
+    if (from) {
+      qb.andWhere('inv.issuedAt >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('inv.issuedAt <= :to', { to });
+    }
+    return qb.getMany();
+  }
+
+  async buildInvoiceRegisterCsv(
+    auth: AuthContext,
+    query: AnalyticsKpiQuery,
+  ): Promise<string> {
+    const rows = await this.listInvoicesForFinanceExport(auth, query);
+    const esc = (v: unknown) => {
+      const s = v == null ? '' : String(v);
+      if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const header = [
+      'invoiceId',
+      'invoiceNumber',
+      'status',
+      'jobCardId',
+      'branchId',
+      'issuedAt',
+      'customerName',
+      'subtotal',
+      'taxRatePercent',
+      'taxAmount',
+      'total',
+      'lineType',
+      'lineDescription',
+      'lineQty',
+      'lineUnit',
+      'lineTotal',
+    ];
+    const out: string[][] = [header];
+    for (const inv of rows) {
+      const li = inv.lineItems?.length ? inv.lineItems : [];
+      if (li.length === 0) {
+        out.push([
+          String(inv.id),
+          inv.invoiceNumber,
+          inv.status,
+          String(inv.jobCardId),
+          String(inv.branchId),
+          inv.issuedAt instanceof Date
+            ? inv.issuedAt.toISOString()
+            : String(inv.issuedAt ?? ''),
+          inv.customer?.fullName ?? '',
+          inv.subtotal,
+          inv.taxRatePercent,
+          inv.taxAmount,
+          inv.total,
+          '',
+          '',
+          '',
+          '',
+          '',
+        ]);
+        continue;
+      }
+      for (const line of li) {
+        out.push([
+          String(inv.id),
+          inv.invoiceNumber,
+          inv.status,
+          String(inv.jobCardId),
+          String(inv.branchId),
+          inv.issuedAt instanceof Date
+            ? inv.issuedAt.toISOString()
+            : String(inv.issuedAt ?? ''),
+          inv.customer?.fullName ?? '',
+          inv.subtotal,
+          inv.taxRatePercent,
+          inv.taxAmount,
+          inv.total,
+          line.lineType,
+          line.description,
+          line.quantity,
+          line.unitPrice,
+          line.lineTotal,
+        ]);
+      }
+    }
+    return out.map((r) => r.map(esc).join(',')).join('\n');
+  }
+
+  async buildRevenueSummaryCsv(
+    auth: AuthContext,
+    query: AnalyticsKpiQuery,
+  ): Promise<string> {
+    const rows = await this.listInvoicesForFinanceExport(auth, {
+      ...query,
+      limit: 5000,
+      offset: 0,
+    });
+    type Agg = {
+      branchId: number;
+      count: number;
+      subtotal: number;
+      tax: number;
+      total: number;
+    };
+    const byBranch = new Map<number, Agg>();
+    for (const inv of rows) {
+      const bid = inv.branchId;
+      if (!byBranch.has(bid)) {
+        byBranch.set(bid, {
+          branchId: bid,
+          count: 0,
+          subtotal: 0,
+          tax: 0,
+          total: 0,
+        });
+      }
+      const a = byBranch.get(bid)!;
+      a.count += 1;
+      a.subtotal += parseFloat(String(inv.subtotal)) || 0;
+      a.tax += parseFloat(String(inv.taxAmount)) || 0;
+      a.total += parseFloat(String(inv.total)) || 0;
+    }
+    const esc = (v: unknown) => {
+      const s = v == null ? '' : String(v);
+      if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const lines: string[][] = [
+      ['branchId', 'invoiceCount', 'sumSubtotal', 'sumTax', 'sumTotal'],
+    ];
+    const sorted = [...byBranch.values()].sort((x, y) => x.branchId - y.branchId);
+    for (const a of sorted) {
+      lines.push([
+        String(a.branchId),
+        String(a.count),
+        Number(a.subtotal.toFixed(2)).toString(),
+        Number(a.tax.toFixed(2)).toString(),
+        Number(a.total.toFixed(2)).toString(),
+      ]);
+    }
+    return lines.map((r) => r.map(esc).join(',')).join('\n');
+  }
 }

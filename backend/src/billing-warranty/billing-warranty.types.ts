@@ -1,4 +1,4 @@
-export const INVOICE_STATUSES = ['issued', 'void'] as const;
+export const INVOICE_STATUSES = ['issued', 'approved', 'void'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
 export const INVOICE_LINE_TYPES = ['labor', 'parts', 'other'] as const;

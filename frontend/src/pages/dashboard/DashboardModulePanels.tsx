@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { showArmsDevAuthNotes } from '../../arms/devUi'
-import { canPerformAction, type ArmsModule, type ArmsRole } from '../../arms/rbac'
+import { canAccessModule, canPerformAction, type ArmsModule, type ArmsRole } from '../../arms/rbac'
 import type { ArmsAppViewModel } from '../../arms/useArmsApp'
 import { BillingSection } from '../../arms/components/BillingSection'
 import { ComplianceSection } from '../../arms/components/ComplianceSection'
@@ -78,6 +78,7 @@ export function DashboardModulePanels({ vm, role: r, selectedModule }: Props) {
           vm={vm}
           canWrite={canPerformAction(r, 'jobCardWrite')}
           canTransition={canPerformAction(r, 'jobCardTransition')}
+          canIssueParts={canPerformAction(r, 'jobCardPartIssue')}
         />
       )}
       {selectedModule === 'inventory' && (
@@ -88,7 +89,14 @@ export function DashboardModulePanels({ vm, role: r, selectedModule }: Props) {
         />
       )}
       {selectedModule === 'billing' && (
-        <BillingSection vm={vm} canWrite={canPerformAction(r, 'billingWrite')} />
+        <BillingSection
+          vm={vm}
+          canReadBilling={canAccessModule(r, 'billing')}
+          canWrite={canPerformAction(r, 'billingWrite')}
+          canApproveInvoice={canPerformAction(r, 'billingApprove')}
+          canWarrantyClaim={canPerformAction(r, 'warrantyClaimTransition')}
+          viewerRole={r}
+        />
       )}
       {selectedModule === 'analytics' && (
         <Suspense fallback={<p className="hint">Loading analytics…</p>}>

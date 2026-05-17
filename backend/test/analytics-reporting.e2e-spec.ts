@@ -75,6 +75,24 @@ describe('AnalyticsReporting (e2e)', () => {
     expect(res.text).toContain('meanRepairCycleTimeMinutes');
   });
 
+  it('exports finance CSV reports', async () => {
+    const reg = await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/finance/invoices-register.csv')
+      .query({ limit: 50 })
+      .set(auth())
+      .expect(200);
+    expect(reg.headers['content-type']).toMatch(/csv/i);
+    expect(reg.text).toContain('invoiceNumber');
+
+    const rev = await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/finance/revenue-summary.csv')
+      .query({ limit: 50 })
+      .set(auth())
+      .expect(200);
+    expect(rev.headers['content-type']).toMatch(/csv/i);
+    expect(rev.text).toContain('sumTotal');
+  });
+
   it('returns 400 for invalid from on KPI stream', async () => {
     await app.listen(0);
     const addr = (app.getHttpServer() as Server).address() as

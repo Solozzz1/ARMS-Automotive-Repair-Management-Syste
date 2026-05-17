@@ -188,4 +188,76 @@ export class AnalyticsReportingController {
   getBranchSummary(@Req() req: RequestWithAuth) {
     return this.analyticsReportingService.getBranchSummary(req.authContext!);
   }
+
+  @Get('finance/invoices-register.csv')
+  @Roles(...ANALYTICS_READ_ROLES)
+  async getInvoiceRegisterCsv(
+    @Req() req: RequestWithAuth,
+    @Res({ passthrough: false }) res: Response,
+    @Query() query: AnalyticsKpiQueryDto,
+  ): Promise<void> {
+    let q: AnalyticsKpiQuery;
+    try {
+      q = this.buildKpiQuery(
+        query.branchId,
+        query.from,
+        query.to,
+        query.limit,
+        query.offset,
+      );
+    } catch (e) {
+      if (e instanceof BadRequestException) {
+        res.status(400).json({ statusCode: 400, message: e.message });
+        return;
+      }
+      throw e;
+    }
+    const csv = await this.analyticsReportingService.buildInvoiceRegisterCsv(
+      req.authContext!,
+      q,
+    );
+    res.status(200);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="arms-invoice-register.csv"',
+    );
+    res.send(csv);
+  }
+
+  @Get('finance/revenue-summary.csv')
+  @Roles(...ANALYTICS_READ_ROLES)
+  async getRevenueSummaryCsv(
+    @Req() req: RequestWithAuth,
+    @Res({ passthrough: false }) res: Response,
+    @Query() query: AnalyticsKpiQueryDto,
+  ): Promise<void> {
+    let q: AnalyticsKpiQuery;
+    try {
+      q = this.buildKpiQuery(
+        query.branchId,
+        query.from,
+        query.to,
+        query.limit,
+        query.offset,
+      );
+    } catch (e) {
+      if (e instanceof BadRequestException) {
+        res.status(400).json({ statusCode: 400, message: e.message });
+        return;
+      }
+      throw e;
+    }
+    const csv = await this.analyticsReportingService.buildRevenueSummaryCsv(
+      req.authContext!,
+      q,
+    );
+    res.status(200);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="arms-revenue-summary.csv"',
+    );
+    res.send(csv);
+  }
 }

@@ -1,0 +1,800 @@
+# ARMS User Manual
+
+**Automotive Repair Management System (ARMS)** · CROCO Motors  
+**Document version:** 2.2 · **May 2026**
+
+---
+
+## How to use this document
+
+This manual is intended to be your **only day-to-day guide** for operating ARMS: who does what, which screen to use, what must happen before billing, and how invoices (customer receipts), warranty packs, and related data appear across the system.
+
+Technical install steps for developers remain in the repository `README.md`. Everything else an operator, supervisor, or finance user needs should be found here.
+
+**Conventions**
+
+| Symbol | Meaning |
+|--------|---------|
+| **Bold UI labels** | Text you see on screen (tabs, buttons, field labels) |
+| `monospace` | Login ids, status names, or configuration keys |
+| ⚠️ | Important rule or common mistake |
+
+---
+
+## Table of contents
+
+1. [Quick start](#1-quick-start)
+2. [What ARMS does](#2-what-arms-does)
+3. [Signing in and your account](#3-signing-in-and-your-account)
+4. [Dashboard and navigation](#4-dashboard-and-navigation)
+5. [Roles: who can do what](#5-roles-who-can-do-what)
+6. [Customer and vehicle records](#6-customer-and-vehicle-records)
+7. [Job cards and workshop operations](#7-job-cards-and-workshop-operations)
+8. [Inventory and parts](#8-inventory-and-parts)
+9. [**Billing, receipts, and warranty**](#9-billing-receipts-and-warranty) ← *core financial process*
+10. [Analytics and compliance](#10-analytics-and-compliance)
+11. [Staff administration](#11-staff-administration)
+12. [Complete repair-to-payment workflow](#12-complete-repair-to-payment-workflow)
+13. [Branch access and privacy](#13-branch-access-and-privacy)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Glossary](#15-glossary)
+16. [Appendix: settings that affect billing](#16-appendix-settings-that-affect-billing)  
+17. [System screenshots (figures)](#system-screenshots-figures)
+
+---
+
+## System screenshots (figures)
+
+Attach **four screenshots** below when you publish this manual (Word, PDF, or thesis). Each caption describes the scenario to capture. Suggested filenames are optional helpers for your `docs/figures/` folder.
+
+### Figure 1 — Staff sign-in and role-based operations dashboard
+
+**Caption:** The ARMS **Staff sign in** screen and the **Operations dashboard** immediately after login, showing the signed-in user’s **role and branch**, the **Your account** panel, and the **module tabs** available for that role (for example Customer & Vehicle and Job Cards & Workshop). This illustrates how access is tailored per staff member rather than exposing the full system to every user.
+
+*[Attach Screenshot 1 here — suggested file: `figure-01-sign-in-dashboard.png`]*
+
+---
+
+### Figure 2 — Customer intake and cross-branch service history
+
+**Caption:** The **Customer & Vehicle** module with **New customer** / **New vehicle** intake fields and the **service history** timeline for an existing customer, including job status by branch and the **Invoice / warranty** column (full invoice number and total, **restricted**, or not yet billed). This scenario shows how master data and billing outcomes are linked on one customer record.
+
+*[Attach Screenshot 2 here — suggested file: `figure-02-customer-service-history.png`]*
+
+---
+
+### Figure 3 — Workshop queue and job card operations
+
+**Caption:** The **Job Cards & Workshop** module showing **Create job card**, **Assign and start**, **Move to QC pending**, **Mark completed** (with billable labor hours), **Issue parts to job**, and the **workshop dashboard** after **Load workshop dashboard**—active queue, bay utilisation, and status counts. This scenario supports daily workshop supervision and confirms job card id and status before handoff to finance.
+
+*[Attach Screenshot 3 here — suggested file: `figure-03-workshop-dashboard.png`]*
+
+---
+
+### Figure 4 — Billing, customer receipt (invoice), and warranty documents
+
+**Caption:** The **Billing & Warranty** module after a successful **Create invoice from job** and **Generate warranty pack**, with **Invoice id** and **Warranty pack id** populated and the **Invoice PDF** / **Warranty PDF** download actions visible (or a sample opened PDF showing `ARMS-INV-` line items, tax, and total). This scenario documents the financial close of a **completed** job card—the customer receipt and warranty evidence pack.
+
+*[Attach Screenshot 4 here — suggested file: `figure-04-billing-invoice-warranty.png`]*
+
+---
+
+## 1. Quick start
+
+### 1.1 Open the application
+
+1. Open the URL provided by IT (local development: `http://localhost:5173`).
+2. On the home page, click **Staff sign in**.
+3. Enter your **login id** and **password**.
+4. You land on the **Operations dashboard** with tabs for your role.
+
+### 1.2 Five things every user should know
+
+1. **Your role controls everything** — tabs, buttons, and whether you see invoice amounts in service history.
+2. **Billing only starts after the job is finished** — the job card must be in status `completed` before finance can create an invoice.
+3. **An invoice is the system’s customer receipt** — numbered `ARMS-INV-######`, with line items, tax, and total; download as HTML or PDF.
+4. **One invoice per job card** — you cannot bill the same job twice; create a warranty pack from that invoice next.
+5. **There is no public sign-up** — ask **Staff** administrators for an account.
+
+### 1.3 “I want to…” index
+
+| Goal | Go to section |
+|------|----------------|
+| Register a customer and vehicle | [§6](#6-customer-and-vehicle-records) |
+| Open and assign a repair job | [§7](#7-job-cards-and-workshop-operations) |
+| Finish a job so finance can bill | [§7.3](#73-job-status-lifecycle-must-read-before-billing) |
+| Issue parts to a job (before billing) | [§7.5](#75-parts-issued-to-a-job-link-to-inventory) |
+| Create a customer receipt (invoice) | [§9.6](#96-step-by-step-create-an-invoice-receipt) |
+| Load an existing invoice for a job | [§9.6](#96-step-by-step-create-an-invoice-receipt) ( **Load invoice for job** ) |
+| Approve an invoice (finance) | [§9.7](#97-approve-invoice-finance) |
+| Print or email a PDF invoice | [§9.10](#910-downloading-receipt-and-warranty-documents) |
+| Generate warranty paperwork | [§9.9](#99-step-by-step-generate-warranty-evidence-pack) |
+| Export finance / KPI reports (CSV) | [§10.1](#101-analytics-finance--executives) |
+| See past invoices on a customer | [§6.5](#65-service-history-and-billing-visibility) |
+| Add a new staff login | [§11](#11-staff-administration) |
+| Reset a forgotten password | [§3.3](#33-forgot-password-and-reset) |
+
+---
+
+## 2. What ARMS does
+
+ARMS supports CROCO Motors **multi-branch** workshop operations:
+
+```mermaid
+flowchart LR
+  A[Customer & Vehicle] --> B[Job Card / Workshop]
+  B --> C[Parts & Inventory]
+  B --> D[Job Completed]
+  D --> E[Invoice / Receipt]
+  E --> F[Warranty Pack]
+  F --> G[Warranty Claim optional]
+  E --> H[Service History]
+  B --> H
+  E --> I[Analytics KPIs]
+```
+
+| Stage | Module | Outcome |
+|-------|--------|---------|
+| Intake | Customer & Vehicle | Customer id, vehicle id, branch |
+| Work in progress | Job Cards & Workshop | Tracked repair with status, bay, technician |
+| Parts | Inventory & Parts | Stock, transfers, issues to jobs |
+| Financial close | **Billing & Warranty** | Invoice (receipt), warranty evidence |
+| Oversight | Analytics / Compliance | KPIs, audit, release gates |
+
+---
+
+## 3. Signing in and your account
+
+### 3.1 Sign in
+
+- Path: home → **Staff sign in** or `/#/login`.
+- Use the **login id** and **password** issued by an administrator.
+- Successful sign-in stores a secure session token and opens `/#/dashboard/...`.
+
+*(See **Figure 1** in [System screenshots](#system-screenshots-figures).)*
+
+### 3.2 Change password (signed in)
+
+1. On the dashboard, open the **Your account** panel.
+2. Enter **current password**, **new password**, **confirm new password**.
+3. Click **Change password**.
+
+### 3.3 Forgot password and reset
+
+1. From login, open **Forgot password**.
+2. Enter your **login id**.
+3. If a **recovery email** is on your account and the server has mail configured, you receive a link to `/#/reset-password?token=...`.
+4. Otherwise, ask an administrator (**Staff** tab) to **Set temporary password** or **Send password reset**.
+
+### 3.4 Sign out
+
+Use **Sign out** in the **Your account** panel. You must sign in again to access data.
+
+---
+
+## 4. Dashboard and navigation
+
+### 4.1 Layout
+
+After sign-in you see:
+
+1. **Header** — your role (e.g. Service Manager) and **branch id**.
+2. **Your account** — password change, sign out (and sign-in if needed).
+3. **Module tabs** — only modules your role may access.
+4. **Active panel** — forms and tables for the selected module.
+
+### 4.2 Module tabs (in order)
+
+| Tab | Module id in URL |
+|-----|------------------|
+| Customer & Vehicle | `customerVehicle` |
+| Job Cards & Workshop | `jobWorkshop` |
+| Inventory & Parts | `inventory` |
+| Billing & Warranty | `billing` |
+| Analytics | `analytics` |
+| Compliance | `compliance` |
+| Staff | `staffAccounts` |
+
+The address bar uses hash routes, for example: `/#/dashboard/billing`.
+
+### 4.3 Messages
+
+- **Success** (green): action completed; note any new **id** shown (job card id, invoice id).
+- **Error** (red): read the message—it often states the missing prerequisite (e.g. job not completed).
+- **Hints** (grey): role-specific guidance at the top of each module.
+
+---
+
+## 5. Roles: who can do what
+
+### 5.1 Role descriptions
+
+| Role | Typical responsibility |
+|------|------------------------|
+| `service_advisor` | Customer/vehicle intake, create job cards |
+| `service_manager` | Assign jobs, workshop oversight, may create invoices |
+| `technician` | Execute work, move jobs to in progress |
+| `parts_team` | Stock, transfers, parts to jobs |
+| `finance` | Invoices, warranty packs, financial KPIs |
+| `finance_approver` | Same as finance plus warranty claim approve/reject |
+| `executive` | Analytics, compliance summaries |
+| `admin` | Branch staff administration |
+| `system_supervisor` | Organization-wide staff administration |
+
+### 5.2 Module access (view)
+
+| Module | Roles |
+|--------|-------|
+| Customer & Vehicle | All roles |
+| Job Cards & Workshop | All roles |
+| Inventory & Parts | parts_team, service_manager, service_advisor, admin, executive, system_supervisor |
+| **Billing & Warranty** | finance, finance_approver, executive, service_manager, admin, system_supervisor |
+| Analytics | executive, service_manager, finance, finance_approver, admin, system_supervisor |
+| Compliance | executive, service_manager, finance_approver, admin, system_supervisor |
+| Staff | admin, system_supervisor |
+
+### 5.3 Key actions (create / change data)
+
+| Action | Who |
+|--------|-----|
+| Create customer / vehicle | service_advisor, service_manager, admin, system_supervisor |
+| Create / assign job card | service_advisor, service_manager, admin, system_supervisor |
+| Move job to **in progress** | service_manager, technician, admin, system_supervisor |
+| Move job to **QC pending** / **Mark completed** | service_manager, technician, admin, system_supervisor (see [§7.3](#73-job-status-lifecycle-must-read-before-billing)) |
+| Issue parts to job (workshop panel) | parts_team, service_manager, admin, system_supervisor (job must be in allowed status) |
+| Create invoice / warranty pack | finance, finance_approver, service_manager, admin, system_supervisor |
+| **Approve invoice** (status `approved`) | finance, finance_approver, admin, system_supervisor |
+| Approve / reject warranty **claim** | finance, finance_approver, admin, system_supervisor |
+| Manage staff accounts | admin, system_supervisor |
+
+---
+
+## 6. Customer and vehicle records
+
+### 6.1 Create a customer
+
+**Who:** service_advisor, service_manager (and admins).
+
+1. Open **Customer & Vehicle**.
+2. **New customer:** choose **Branch**, **Full name**, **Phone**, optional **Email**.
+3. Click **Create customer**.
+4. **Record the customer id** shown in the success message.
+
+### 6.2 Register a vehicle
+
+1. **New vehicle:** enter **Customer id**, **Branch**, **Registration plate**, **Make**, **Model**, optional **VIN** / **Year**.
+2. Click **Create vehicle**.
+3. **Record the vehicle id** and plate—they are used on job cards.
+
+### 6.3 Search and open a profile
+
+- **Cross-branch customer search:** name or phone → **Search**.
+- **Retrieve customer record:** enter **Customer id** → **Load full customer** (lists vehicles on file).
+
+### 6.4 Cross-branch profile and history
+
+- **Load cross-branch profile** — all branches where the customer has records.
+- **Load customer service history** / **Load vehicle service history** — timeline of jobs (and billing summary where permitted—see [§13](#13-branch-access-and-privacy)).
+
+### 6.5 Service history and billing visibility
+
+Service history shows every job card for that customer (all branches, when you have access to the customer). The **Invoice / warranty** column behaves as follows:
+
+| What you see | Meaning |
+|--------------|---------|
+| `ARMS-INV-000042 (125.50)` | Full invoice number and total—you may open **Billing & Warranty** for documents |
+| `Invoice (restricted)` | A invoice exists for that job at another branch; your role cannot see amounts |
+| `—` | No invoice yet for that job |
+
+Finance roles with organization-wide billing access see totals across branches; branch-scoped staff see full detail only for invoices at their home branch (or branches they are allowed to view).
+
+*(See **Figure 2** in [System screenshots](#system-screenshots-figures).)*
+
+---
+
+## 7. Job cards and workshop operations
+
+### 7.1 Create a job card
+
+**Who:** service_advisor, service_manager.
+
+1. Open **Job Cards & Workshop**.
+2. **Create job card:** **Customer id**, **Vehicle plate** (must exist), **Priority**, **Complaint**.
+3. Click **Create job card**.
+4. **Record the job card id** and card number from the message.
+
+### 7.2 Assign, progress work, and close the job
+
+1. **Assign and start:** enter **Job card id**, **Technician id**, **Bay number** (use **Load technician and bay suggestions** for hints).
+2. Click **Assign** (intake/manager roles).
+3. Click **Move to in progress** (manager, technician, or admin)—job status becomes `in_progress`.
+4. When work is ready for quality check, click **Move to QC pending** (`qc_pending`).
+5. Enter **Billable labor hours (on complete)** (for example `2` or `1.5`)—used on the invoice labor line when you complete the job. If left blank at completion, the server uses `BILLING_LABOR_HOURS_DEFAULT` from configuration.
+6. Click **Mark completed**—job status becomes `completed` and finance may create an invoice.
+
+⚠️ You must follow the allowed status order in [§7.3](#73-job-status-lifecycle-must-read-before-billing). You cannot skip from `open` directly to `completed`.
+
+### 7.3 Job status lifecycle (must read before billing)
+
+The system enforces a **strict state machine**. Billing is blocked until status is **`completed`**.
+
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> assigned: Assign
+  open --> cancelled
+  assigned --> in_progress: Start work
+  assigned --> on_hold
+  assigned --> cancelled
+  in_progress --> on_hold
+  in_progress --> qc_pending: Send to QC
+  in_progress --> cancelled
+  on_hold --> assigned
+  on_hold --> in_progress
+  qc_pending --> completed: Pass QC
+  qc_pending --> in_progress: Rework
+  completed --> [*]: Ready for invoice
+```
+
+| Status | Meaning for billing |
+|--------|---------------------|
+| `open` / `assigned` / `in_progress` / `on_hold` / `qc_pending` | **Cannot** create invoice |
+| `completed` | **Only** status that allows invoice creation |
+| `cancelled` | No invoice |
+
+**Allowed transitions (system rules)**
+
+| From | To |
+|------|-----|
+| `open` | `assigned`, `cancelled` |
+| `assigned` | `in_progress`, `on_hold`, `cancelled` |
+| `in_progress` | `on_hold`, `qc_pending`, `cancelled` |
+| `on_hold` | `assigned`, `in_progress`, `cancelled` |
+| `qc_pending` | `completed`, `in_progress` |
+| `completed` | *(none)* |
+
+⚠️ **Finance users:** If **Create invoice from job** fails with *“Invoice can only be generated from a completed job card”*, the workshop has not closed the job—return the job card id to the service manager.
+
+### 7.4 Workshop dashboard
+
+- Choose **Dashboard branch** and **Job sample limit**.
+- **Search job cards** — by card number or complaint; **click a search result** to copy that **job card id** into the assign/complete fields.
+- **Load workshop dashboard** — active queue, bay utilisation, technician load, status counts.
+- Optional: **Live refresh** for periodic updates.
+
+Use this to find **job card id** and confirm status before billing.
+
+*(See **Figure 3** in [System screenshots](#system-screenshots-figures).)*
+
+### 7.5 Parts issued to a job (link to inventory)
+
+Parts consumed on a job should be recorded **before** the job is marked `completed`, so they appear on the customer invoice (see [§9.3](#93-how-parts-and-labor-appear-on-the-invoice)).
+
+**Who:** parts_team, service_manager, admin, system_supervisor (via the workshop panel).
+
+1. Ensure **Job card id** is set (same field as assign/complete).
+2. Enter **Part id** from **Inventory & Parts** (create part and stock first if needed).
+3. Enter **Quantity to issue**.
+4. Click **Issue part to job**.
+
+Parts may be issued while the job is `assigned`, `in_progress`, `on_hold`, or `qc_pending`. Stock is reduced at the job’s branch. Each issued part becomes its own **parts** line on the invoice (quantity × unit cost, plus optional markup—see [§16](#16-appendix-settings-that-affect-billing)).
+
+---
+
+## 8. Inventory and parts
+
+**Who (write):** parts_team, service_manager, admin, system_supervisor.
+
+### 8.1 Catalog and stock
+
+1. **Create part** — part number, name.
+2. **Upsert stock** — part id, branch, quantity, reorder level.
+3. **Refresh inventory** — view grid; low-stock rows are highlighted.
+
+### 8.2 Inter-branch transfers
+
+1. **Request transfer** — source branch, destination branch, part id, quantity.
+2. **Approve** → **Complete** (authorized roles).
+3. Track status in **Transfer pipeline**.
+
+### 8.3 Low-stock alerts
+
+- Banner shows SKUs below reorder level.
+- **Email low-stock digest** (if mail is configured on the server).
+
+---
+
+## 9. Billing, receipts, and warranty
+
+This section is the **authoritative guide** to how money-related documents are produced, stored, and viewed in ARMS.
+
+### 9.1 Terminology: receipt vs invoice
+
+| Term in dealership language | In ARMS |
+|----------------------------|---------|
+| Customer receipt / tax invoice | **Invoice** — document number `ARMS-INV-######` |
+| Warranty submission pack | **Warranty package** — reference `ARMS-WAR-######` |
+| Warranty decision record | **Warranty claim** (optional workflow after pack) |
+
+ARMS does not use a separate “receipt” entity. The **invoice PDF/HTML is what you give the customer** as the official itemized bill.
+
+### 9.2 Who handles billing
+
+| Task | Primary role | Also allowed |
+|------|--------------|--------------|
+| Confirm job is `completed` | service_manager | technician, admin |
+| Create invoice | finance | finance_approver, service_manager, admin, system_supervisor |
+| Generate warranty pack | finance | same as above |
+| Approve invoice (`issued` → `approved`) | finance | finance_approver, admin, system_supervisor |
+| Download PDF/HTML | Anyone with **Billing** tab access | |
+| Approve/reject warranty claim | finance_approver | finance, admin, system_supervisor |
+| View invoice totals in service history | finance (org-wide) | branch finance rules for others |
+
+⚠️ **`executive`** may open **Billing & Warranty** for context but **cannot** create invoices, warranty packs, or approve invoices in the UI (read-only for that module).
+
+### 9.3 How parts and labor appear on the invoice
+
+When an invoice is created from a **completed** job card, the system builds line items from workshop data:
+
+| Line type | Description | Amount source |
+|-----------|-------------|---------------|
+| `labor` | Labor | **Billable labor hours** captured when the job was marked `completed` (workshop field), or `BILLING_LABOR_HOURS_DEFAULT` if none was set × `BILLING_LABOR_RATE_PER_HOUR` |
+| `parts` | One line per **part issued to the job** | Quantity issued × part **unit cost** from the catalog × (1 + `BILLING_PARTS_MARKUP_PERCENT` ÷ 100) |
+
+If no parts were issued to the job, the invoice contains **only the labor line** (no empty parts lump sum).
+
+**Tax:** `BILLING_TAX_RATE_PERCENT` is applied to the subtotal (sum of all line totals).
+
+⚠️ **Process tip:** Issue all parts in **Job Cards & Workshop** ([§7.5](#75-parts-issued-to-a-job-link-to-inventory)) before **Mark completed**, then verify totals on the invoice PDF before handing it to the customer.
+
+### 9.4 Prerequisites checklist (before creating an invoice)
+
+Use this checklist every time:
+
+- [ ] Customer and vehicle exist and match the job.
+- [ ] Job card id is correct (from workshop search or dashboard).
+- [ ] Job status is **`completed`** (not in progress or QC only).
+- [ ] No invoice already exists for this job (system allows **one invoice per job card**).
+- [ ] You are signed in with a role that can **write** billing (e.g. finance).
+- [ ] You have access to the job’s **branch** (finance org-wide roles can bill across branches).
+
+### 9.5 End-to-end billing flow (system)
+
+```mermaid
+sequenceDiagram
+  participant W as Workshop
+  participant ARMS as ARMS API
+  participant F as Finance user
+  participant C as Customer
+
+  W->>ARMS: Job card → completed
+  F->>ARMS: Create invoice from job card id
+  ARMS->>ARMS: Validate completed + no duplicate
+  ARMS->>ARMS: Build lines, tax, total
+  ARMS-->>F: Invoice id + ARMS-INV-number
+  F->>ARMS: Download Invoice PDF
+  F->>ARMS: Approve invoice (optional finance sign-off)
+  F->>C: Deliver receipt (PDF/print)
+  F->>ARMS: Generate warranty pack from invoice
+  ARMS-->>F: ARMS-WAR-number + evidence
+  F->>ARMS: Optional warranty claim workflow
+```
+
+### 9.6 Step-by-step: create an invoice (receipt)
+
+**Module:** **Billing & Warranty**  
+**Who:** finance, finance_approver, service_manager, admin, system_supervisor (not `executive`)
+
+1. Sign in and open **Billing & Warranty**.
+2. Confirm with workshop that the job card is **`completed`**.
+3. In **Invoice and warranty pack**, enter **Job card id (completed)** — use the numeric id from **Job Cards & Workshop** (search, dashboard, or click a search result), not only the card number.
+4. Optional: click **Load invoice for job** if an invoice may already exist—it fills **Invoice id** and **Warranty pack id** when present.
+5. Click **Create invoice from job** (skip if load found an existing invoice).
+6. On success:
+   - Message shows **`Invoice ARMS-INV-###### created`**.
+   - **Invoice id** field fills automatically—keep it for downloads and warranty.
+7. Verify line items and totals by downloading **Invoice HTML** or **Invoice PDF** ([§9.10](#910-downloading-receipt-and-warranty-documents)).
+
+**What the system creates**
+
+| Field | Example | Notes |
+|-------|---------|-------|
+| Invoice number | `ARMS-INV-000012` | Shown to customer |
+| Status | `issued` (then `approved` after finance approval) | `void` exists for corrections—contact admin if needed |
+| Branch | Job’s branch | Printed on document |
+| Customer / vehicle | From job | On PDF header |
+| Subtotal / tax / total | Calculated | See appendix for formulas |
+
+**If creation fails**
+
+| Error message (typical) | What to do |
+|-------------------------|------------|
+| Invoice can only be generated from a **completed** job card | Complete job in workshop ([§7.3](#73-job-status-lifecycle-must-read-before-billing)) |
+| Invoice **already exists** for job card X | Use existing **Invoice id**; do not create again |
+| Job card not found | Check id; verify branch access |
+| Forbidden / 403 | Your role cannot bill that branch—use finance org-wide account or branch finance user |
+
+### 9.7 Approve invoice (finance)
+
+After reviewing the receipt, finance may record formal approval in ARMS:
+
+1. Ensure **Invoice id** is set.
+2. Click **Approve invoice (finance)** (visible to finance, finance_approver, admin, system_supervisor).
+3. On success, the invoice **status** becomes `approved` (audit event `invoice_approved`).
+
+This does not change line totals; it records that finance signed off the bill. Create the invoice first; you cannot approve before issuance.
+
+### 9.9 Step-by-step: generate warranty evidence pack
+
+**Prerequisite:** Invoice exists for the job.
+
+1. Ensure **Invoice id** is set (from [§9.6](#96-step-by-step-create-an-invoice-receipt) or **Load invoice for job**).
+2. Click **Generate warranty pack**.
+3. On success:
+   - Message: **`Warranty pack ARMS-WAR-###### generated`**.
+   - **Warranty pack id** field updates.
+4. The pack stores structured **evidence** (job, customer, vehicle, invoice lines, checklist) for warranty submission.
+
+**One warranty pack per invoice**—duplicate generation is rejected.
+
+### 9.10 Downloading receipt and warranty documents
+
+Still in **Billing & Warranty**, use the document buttons:
+
+| Button | Output | Use |
+|--------|--------|-----|
+| **Invoice HTML** | Browser-viewable receipt | Quick review |
+| **Invoice PDF** | PDF file `invoice-{id}.pdf` | **Customer receipt** — print or save |
+| **Warranty HTML** | Evidence summary | Internal review |
+| **Warranty PDF** | PDF file `warranty-{id}.pdf` | Warranty file / archive |
+
+**PDF contents (invoice)**
+
+- Branch name and code  
+- Customer name and phone  
+- Vehicle registration, make, model  
+- Job card reference  
+- Line items: type, description, quantity, unit price, line total  
+- Subtotal, tax rate, tax amount, **grand total**  
+- Generation timestamp  
+
+Give the customer the **Invoice PDF** (and your dealership’s payment instructions outside ARMS if applicable). ARMS records issuance in the audit log; it does not process card/cash payments in the current release.
+
+*(See **Figure 4** in [System screenshots](#system-screenshots-figures).)*
+
+### 9.11 Warranty claims (after the pack)
+
+A **warranty claim** is a separate approval workflow tied to a warranty pack. It is used when a pack must be **submitted, reviewed, approved, or rejected**.
+
+**Statuses and flow**
+
+```mermaid
+stateDiagram-v2
+  [*] --> submitted
+  submitted --> under_review
+  submitted --> withdrawn
+  under_review --> approved
+  under_review --> rejected
+```
+
+| Transition | Who may perform |
+|------------|-----------------|
+| → `under_review`, → `withdrawn` | service_manager, finance, finance_approver, admin, system_supervisor |
+| → `approved`, → `rejected` | finance, finance_approver, admin, system_supervisor |
+
+**Rejecting** requires a **rejection reason**.
+
+⚠️ The dashboard **Billing & Warranty** panel focuses on invoice and pack generation plus downloads. **Warranty claim** create/transition may be performed through integrated API tools in your deployment; ask your system supervisor if you do not see claim buttons. Approved/rejected claims appear on warranty PDFs when present.
+
+### 9.12 Where billing data appears elsewhere
+
+| Location | What you see |
+|----------|--------------|
+| **Billing & Warranty** | Create invoice, warranty pack, download documents |
+| **Customer & Vehicle → service history** | Per job: invoice number + total, or “restricted” |
+| **Analytics** | Invoice turnaround minutes, warranty rejection %, invoices issued counts |
+| **Compliance → audit** (admins) | Events `invoice_issued`, `warranty_package_generated`, `warranty_claim_*` |
+
+### 9.13 Billing responsibilities (RACI summary)
+
+| Step | Service advisor | Service manager | Technician | Parts | Finance |
+|------|-----------------|-----------------|------------|-------|---------|
+| Customer / vehicle intake | **R** | A | | | I |
+| Create job card | **R** | A | I | I | I |
+| Assign / progress / QC | I | **R** | **R** | I | I |
+| Issue parts to job | I | A | I | **R** | I |
+| Mark job `completed` | I | **R** | **R** | | I |
+| Create invoice (receipt) | | I | | | **R** |
+| Approve invoice | | I | | | **R** |
+| Warranty pack | | I | | | **R** |
+| Customer PDF | | I | | | **R** |
+
+*R = responsible, A = accountable, I = informed*
+
+---
+
+## 10. Analytics and compliance
+
+### 10.1 Analytics (finance / executives)
+
+Open **Analytics**, set optional **Branch id**, **From**, **To** dates, then:
+
+- **Load KPI snapshot** — cycle time, bay utilisation, stock-out rate, parts billing coverage, invoice turnaround, warranty metrics. Empty or zero values usually mean no jobs/invoices in the selected branch and date range, or the workshop has not yet completed jobs and issued parts.
+- **Load branch comparison** — charts across branches.
+- **Download KPI snapshot (CSV)** — same filters as above; spreadsheet-friendly KPI export.
+- **Download invoice register (CSV)** — one row per issued invoice in range (invoice number, job, branch, status, subtotal, tax, total, issued date). Requires a role with analytics access (finance, executive, admin, system_supervisor).
+- **Download revenue summary (CSV)** — aggregated revenue by branch for the filter window.
+
+Use for management reviews and finance reconciliation—not for creating invoices. If a download fails, read the error message on the panel (often authentication, branch scope, or API unavailable).
+
+### 10.2 Compliance (governance)
+
+- **Load release gates and posture** — implementation readiness indicators.
+- **Audit trail** (admin / system_supervisor only) — investigate `invoice_issued` and related events.
+
+---
+
+## 11. Staff administration
+
+**Who:** `admin` (branch), `system_supervisor` (organization).
+
+### 11.1 Create a user
+
+1. **Staff** → enter login id, password, role, branch, optional recovery email.
+2. **Create user**.
+
+### 11.2 Maintain users
+
+| Action | When to use |
+|--------|-------------|
+| **Save recovery email** | Enable self-service password reset |
+| **Send password reset** | Email link (needs SMTP) |
+| **Set temporary password** | User locked out |
+| **Deactivate** | Leave without deleting |
+| **Delete** | Permanent removal (cannot delete last system_supervisor) |
+
+**Elevated roles** (`system_supervisor`, `admin`, `finance_approver`) can only be assigned by a **system_supervisor**.
+
+---
+
+## 12. Complete repair-to-payment workflow
+
+Use this as a **single checklist** from arrival to customer receipt.
+
+### Phase A — Intake (service advisor)
+
+1. **Customer & Vehicle:** create or find customer; register vehicle if new.  
+2. Note **customer id**, **vehicle plate**.  
+3. **Job Cards & Workshop:** **Create job card** with complaint and priority.  
+4. Note **job card id**.
+
+### Phase B — Workshop (manager / technician)
+
+5. **Assign** technician and bay.  
+6. **Move to in progress** when work starts.  
+7. **Move to QC pending** when work is ready for inspection.  
+8. **Issue parts to job** in **Job Cards & Workshop** for every part used ([§7.5](#75-parts-issued-to-a-job-link-to-inventory))—do this **before** completion so parts lines appear on the invoice.  
+9. Enter **Billable labor hours (on complete)** and click **Mark completed** when QC passes ([§7.3](#73-job-status-lifecycle-must-read-before-billing)).  
+10. Communicate **job card id** and “ready for billing” to finance.
+
+### Phase C — Billing (finance)
+
+11. **Billing & Warranty:** enter **job card id** → optional **Load invoice for job** → **Create invoice from job** (if none exists).  
+12. Review line items and totals; **Invoice PDF** → print or send to customer (**receipt**).  
+13. Optional: **Approve invoice (finance)** after internal review ([§9.7](#97-approve-invoice-finance)).  
+14. **Generate warranty pack** from invoice.  
+15. **Warranty PDF** for warranty file / OEM process.  
+16. Optional: warranty claim submission and approval ([§9.11](#911-warranty-claims-after-the-pack)).
+
+### Phase D — Record (any authorized role)
+
+17. **Customer & Vehicle → service history:** confirm job shows invoice number and total (or restricted per branch rules).  
+18. **Analytics:** optional invoice register / revenue CSV exports for period close ([§10.1](#101-analytics-finance--executives)).  
+19. File documents per dealership policy.
+
+---
+
+## 13. Branch access and privacy
+
+### 13.1 Home branch
+
+Every user has a **home branch** on the dashboard. Many writes default to that branch.
+
+### 13.2 Billing visibility
+
+| Role type | Invoice detail in service history |
+|-----------|-----------------------------------|
+| finance, finance_approver, executive, admin, system_supervisor | Org-wide billing purpose—see totals across branches (subject to deployment) |
+| service_manager | May create/view billing for permitted branches |
+| service_advisor, technician, parts_team | Often see **Invoice (restricted)** for other branches’ jobs |
+
+“Restricted” means an invoice exists but your branch scope hides the amount—not that billing failed.
+
+### 13.3 Cross-branch jobs
+
+Job cards belong to one branch. The invoice is issued at **that job’s branch**. Finance with org-wide access may create documents for jobs at other branches; branch-scoped users cannot.
+
+---
+
+## 14. Troubleshooting
+
+### 14.1 Authentication
+
+| Problem | Solution |
+|---------|----------|
+| `Failed to fetch` on login | API not running; in dev use `npm run dev` from repo root |
+| Invalid credentials | Check login id; reset password via admin |
+| Missing module tab | Role has no access—request role change |
+
+### 14.2 Billing-specific
+
+| Problem | Solution |
+|---------|----------|
+| Cannot create invoice | Job must be `completed`; check status in workshop dashboard; `executive` cannot create invoices |
+| Invoice already exists | Click **Load invoice for job** or use existing **Invoice id**; download PDF again—do not create again |
+| Wrong total on receipt | Labor: verify **Billable labor hours** at completion; parts: verify parts were **issued to job** before completion and catalog **unit cost**; then check [§16](#16-appendix-settings-that-affect-billing). Totals are fixed at invoice creation—re-issue only via admin process if job was billed incorrectly |
+| Parts missing on invoice | Parts were not issued to the job before **Mark completed**—issue parts on a new job or adjust process; existing invoice lines are not rebuilt automatically |
+| Cannot download PDF | Check invoice id; ensure billing tab access; try HTML first |
+| Analytics empty or CSV fails | Widen date range; confirm branch id; ensure jobs completed and invoices exist; check signed-in role |
+| “Restricted” in history | Normal for cross-branch viewers; use finance login for totals |
+| Warranty pack fails | Create invoice first; one pack per invoice |
+
+### 14.3 Workshop / billing handoff
+
+| Problem | Solution |
+|---------|----------|
+| Finance has job id but billing fails | Status not `completed`—manager must close job |
+| Customer says wrong vehicle on receipt | Invoice pulls job’s vehicle—verify job card linkage at intake |
+
+---
+
+## 15. Glossary
+
+| Term | Definition |
+|------|------------|
+| **Invoice** | Official ARMS bill / customer receipt (`ARMS-INV-*`) |
+| **Warranty package** | Evidence bundle for warranty (`ARMS-WAR-*`) |
+| **Warranty claim** | Approval workflow on a package |
+| **Job card** | Digital work order for one repair visit |
+| **Completed** | Job status required before invoicing |
+| **Branch** | Dealership location; scopes data and billing visibility |
+| **Line item** | Single row on invoice (labor, parts, other) |
+| **Restricted** | Billing data exists but hidden by branch policy |
+
+---
+
+## 16. Appendix: settings that affect billing
+
+Configured in `backend/.env` (operators: ask IT; do not edit without approval):
+
+| Setting | Default (example) | Effect on receipt |
+|---------|-------------------|-------------------|
+| `BILLING_LABOR_HOURS_DEFAULT` | `1` | Labor **quantity** when workshop leaves billable hours blank at completion |
+| `BILLING_LABOR_RATE_PER_HOUR` | `75` | Labor **unit price** |
+| `BILLING_PARTS_MARKUP_PERCENT` | `0` | Markup on each parts line: unit cost × (1 + markup ÷ 100) per issued part |
+| `BILLING_TAX_RATE_PERCENT` | `15` | Tax on subtotal |
+
+**Formula**
+
+1. Labor line total = billable hours (from job completion or default) × `BILLING_LABOR_RATE_PER_HOUR`  
+2. Each parts line total = quantity issued × part unit cost × (1 + `BILLING_PARTS_MARKUP_PERCENT` ÷ 100)  
+3. Subtotal = sum of all line totals  
+4. Tax = subtotal × (`BILLING_TAX_RATE_PERCENT` ÷ 100)  
+5. **Total = subtotal + tax** (shown on PDF)
+
+Mail-related: `ARMS_PUBLIC_APP_URL`, `ARMS_SMTP_*` (password reset only—not invoice email in base UI).
+
+---
+
+## Document control
+
+| Version | Date | Summary |
+|---------|------|---------|
+| 1.0 | May 2026 | Initial manual |
+| 2.0 | May 2026 | Standalone operator guide; full billing/receipt/warranty chapter; job lifecycle for billing; branch visibility |
+| 2.1 | May 2026 | Four figure captions and screenshot placeholders for final documentation |
+| 2.2 | May 2026 | Workshop QC/complete, billable labor hours, issue parts to job; invoice lines from issued parts + labor; invoice approval; finance CSV exports; executive billing read-only; updated repair-to-payment workflow and troubleshooting |
+
+---
+
+*This manual describes ARMS as implemented in the CROCO Motors gamu repository. For installation and developer setup, see `README.md`.*

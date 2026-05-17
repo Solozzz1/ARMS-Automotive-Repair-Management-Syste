@@ -9,6 +9,13 @@ export const BILLING_READ_ROLES: ArmsRole[] = [
   'system_supervisor',
 ];
 
+export const INVOICE_APPROVE_ROLES: ArmsRole[] = [
+  'finance',
+  'finance_approver',
+  'admin',
+  'system_supervisor',
+];
+
 export const BILLING_WRITE_ROLES: ArmsRole[] = [
   'finance',
   'finance_approver',
