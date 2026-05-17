@@ -28,13 +28,33 @@ export const assignJobCardBodySchema = z.object({
   bayNumber: z.string().trim().min(1, 'Bay number is required').max(24, 'Bay number is too long'),
 })
 
-export const transitionJobCardBodySchema = z.object({
-  toStatus: statusEnum,
-  comment: z.string().trim().max(400, 'Comment is too long').optional(),
-})
+export const transitionJobCardBodySchema = z
+  .object({
+    toStatus: statusEnum,
+    comment: z.string().trim().max(400, 'Comment is too long').optional(),
+    billedLaborHours: z.coerce.number().min(0).max(1000).optional(),
+  })
+  .refine(
+    (data) =>
+      data.toStatus !== 'completed' ||
+      data.billedLaborHours === undefined ||
+      Number.isFinite(data.billedLaborHours),
+    { message: 'Billable labor hours must be a valid number when provided' },
+  )
 
 export const jobCardSearchQuerySchema = z.object({
   q: z.string().trim().min(1, 'Enter a job search term').max(200, 'Search text is too long'),
 })
 
 export const workshopSampleLimitSchema = z.number().int().min(50, 'Sample limit must be at least 50').max(1000, 'Sample limit cannot exceed 1000')
+
+/** POST /api/v1/job-cards/:id/part-issues */
+export const createJobPartIssueBodySchema = z.object({
+  partId: z.number().int().positive(),
+  quantity: z.coerce.number().positive('Quantity must be greater than zero').max(99999),
+})
+
+/** POST /api/v1/job-cards/:id/notes */
+export const addJobCardNoteBodySchema = z.object({
+  note: z.string().trim().min(2, 'Note must be at least 2 characters').max(2000, 'Note is too long'),
+})

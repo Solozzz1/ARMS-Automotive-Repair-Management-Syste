@@ -6,6 +6,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { PartEntity } from '../../inventory-parts/entities/part.entity';
 import { JobCardEntity } from './job-card.entity';
 
 @Entity({ name: 'job_part_issues' })
@@ -22,6 +23,10 @@ export class JobPartIssueEntity {
 
   @Column({ name: 'part_id', type: 'integer' })
   partId!: number;
+
+  @ManyToOne(() => PartEntity, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'part_id' })
+  part!: PartEntity;
 
   @Column({ name: 'branch_id', type: 'integer' })
   branchId!: number;

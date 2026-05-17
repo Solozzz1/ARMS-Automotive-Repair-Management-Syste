@@ -11,3 +11,9 @@ export const createCustomerBodySchema = z.object({
 export const customerSearchQuerySchema = z.object({
   q: z.string().trim().min(1, 'Enter a search term').max(200, 'Search text is too long'),
 })
+
+/** PATCH /api/v1/customers/:id */
+export const updateCustomerBodySchema = createCustomerBodySchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'Provide at least one field to update' },
+)

@@ -42,6 +42,8 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
   const [newRole, setNewRole] = useState<ArmsRole>('service_advisor')
   const [newBranchId, setNewBranchId] = useState('1')
   const [emailEdits, setEmailEdits] = useState<Record<number, string>>({})
+  const [roleEdits, setRoleEdits] = useState<Record<number, ArmsRole>>({})
+  const [branchEdits, setBranchEdits] = useState<Record<number, string>>({})
 
   const load = useCallback(async () => {
     setErr(null)
@@ -64,11 +66,19 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
       const body = (await res.json()) as ArmsUserRow[]
       const rows = Array.isArray(body) ? body : []
       const emailMap: Record<number, string> = {}
+      const roles: Record<number, ArmsRole> = {}
+      const branches: Record<number, string> = {}
       for (const u of rows) {
         emailMap[u.id] = u.passwordResetEmail ?? ''
+        if (ARMS_ROLE_VALUES.includes(u.role as ArmsRole)) {
+          roles[u.id] = u.role as ArmsRole
+        }
+        branches[u.id] = String(u.branchId)
       }
       setUsers(rows)
       setEmailEdits(emailMap)
+      setRoleEdits(roles)
+      setBranchEdits(branches)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Load failed')
     } finally {
@@ -287,15 +297,20 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
 
       <fieldset>
         <legend>Directory</legend>
-        <Field id="arms-staff-branch-filter" label="Filter by branch id">
-          <input
+        <Field id="arms-staff-branch-filter" label="Filter by branch">
+          <select
             id="arms-staff-branch-filter"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            inputMode="numeric"
-            placeholder="Optional; refresh applies. Supervisors: empty = all branches."
             aria-invalid={Boolean(err)}
-          />
+          >
+            <option value="">All branches</option>
+            {vm.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.code} — {b.name}
+              </option>
+            ))}
+          </select>
         </Field>
         <div className="actions">
           <button type="button" disabled={busy} onClick={() => void load()}>
@@ -320,8 +335,45 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                 <tr key={u.id}>
                   <td>{u.id}</td>
                   <td>{u.loginId}</td>
-                  <td>{u.role}</td>
-                  <td>{u.branchId}</td>
+                  <td>
+                    {canWrite ? (
+                      <select
+                        value={roleEdits[u.id] ?? u.role}
+                        onChange={(e) =>
+                          setRoleEdits((prev) => ({
+                            ...prev,
+                            [u.id]: e.target.value as ArmsRole,
+                          }))
+                        }
+                      >
+                        {ARMS_ROLE_VALUES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      u.role
+                    )}
+                  </td>
+                  <td>
+                    {canWrite ? (
+                      <select
+                        value={branchEdits[u.id] ?? String(u.branchId)}
+                        onChange={(e) =>
+                          setBranchEdits((prev) => ({ ...prev, [u.id]: e.target.value }))
+                        }
+                      >
+                        {vm.branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.code}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      u.branchId
+                    )}
+                  </td>
                   <td>{u.active ? 'yes' : 'no'}</td>
                   {canWrite ? (
                     <td>
@@ -337,12 +389,25 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                         }
                       />{' '}
                       <button type="button" disabled={busy} onClick={() => void saveRecoveryEmail(u.id)}>
-                        Save
+                        Save email
                       </button>
                     </td>
                   ) : null}
                   {canWrite ? (
                     <td>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void patchUser(u.id, {
+                            role: roleEdits[u.id] ?? u.role,
+                            branchId: Number.parseInt(branchEdits[u.id] ?? String(u.branchId), 10),
+                          })
+                        }
+                      >
+                        Save role/branch
+                      </button>
+                      <br />
                       {u.active ? (
                         <button type="button" disabled={busy} onClick={() => void patchUser(u.id, { active: false })}>
                           Deactivate
@@ -428,14 +493,19 @@ export function StaffAccountsSection({ vm, canWrite }: Props) {
                 ))}
               </select>
             </Field>
-            <Field id="arms-staff-branch-id" label="Branch id">
-              <input
+            <Field id="arms-staff-branch-id" label="Home branch">
+              <select
                 id="arms-staff-branch-id"
                 value={newBranchId}
                 onChange={(e) => setNewBranchId(e.target.value)}
-                inputMode="numeric"
                 aria-invalid={Boolean(err)}
-              />
+              >
+                {vm.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
           <div className="actions">

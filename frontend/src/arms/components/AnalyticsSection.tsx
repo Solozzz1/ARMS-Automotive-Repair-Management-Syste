@@ -107,6 +107,12 @@ export function AnalyticsSection({ vm }: Props) {
           <button type="button" onClick={() => void vm.downloadAnalyticsKpiCsv()}>
             Download KPI snapshot (CSV)
           </button>
+          <button type="button" onClick={() => void vm.downloadAnalyticsInvoiceRegisterCsv()}>
+            Download invoice register (CSV)
+          </button>
+          <button type="button" onClick={() => void vm.downloadAnalyticsRevenueSummaryCsv()}>
+            Download revenue summary (CSV)
+          </button>
         </div>
         {vm.analyticsErr ? <InlineAlert kind="error">{vm.analyticsErr}</InlineAlert> : null}
         {vm.analyticsMsg ? <InlineAlert kind="success">{vm.analyticsMsg}</InlineAlert> : null}

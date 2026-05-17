@@ -187,6 +187,9 @@ export class JobCardsService {
     if (toStatus === 'completed') {
       jobCard.completedAt = new Date();
       jobCard.closedBy = auth.userId;
+      if (dto.billedLaborHours != null) {
+        jobCard.billedLaborHours = String(dto.billedLaborHours);
+      }
     }
     await this.jobCardRepository.save(jobCard);
     await this.recordStatusEvent(
@@ -308,6 +311,7 @@ export class JobCardsService {
     await this.findOne(jobCardId, auth);
     return this.jobPartIssueRepository.find({
       where: { jobCardId },
+      relations: ['part'],
       order: { id: 'DESC' },
       take: 200,
     });

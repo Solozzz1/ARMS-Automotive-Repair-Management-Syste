@@ -23,3 +23,11 @@ export const createVehicleBodySchema = z.object({
   model: z.string().trim().min(1, 'Model is required').max(80, 'Model is too long'),
   year: z.number().int().min(1900).max(2100).optional(),
 })
+
+/** PATCH /api/v1/vehicles/:id */
+export const updateVehicleBodySchema = createVehicleBodySchema
+  .omit({ customerId: true, branchId: true })
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one field to update',
+  })

@@ -163,6 +163,29 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
                   </button>
                 </div>
               </fieldset>
+
+              <fieldset>
+                <legend>Update existing vehicle</legend>
+                <div className="grid">
+                  <Field id="arms-edit-veh-id" label="Vehicle id">
+                    <input
+                      id="arms-edit-veh-id"
+                      value={vm.editVehicleId}
+                      onChange={(e) => vm.setEditVehicleId(e.target.value)}
+                      inputMode="numeric"
+                      aria-invalid={Boolean(vm.intakeErr)}
+                    />
+                  </Field>
+                </div>
+                <div className="actions">
+                  <button type="button" onClick={() => void vm.loadVehicleForEdit()}>
+                    Load vehicle into form
+                  </button>
+                  <button type="button" onClick={() => void vm.updateVehicle()}>
+                    Save vehicle changes
+                  </button>
+                </div>
+              </fieldset>
             </>
           ) : (
             <p className="hint">
@@ -195,8 +218,14 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
               <ul className="search-results">
                 {vm.searchHits.map((c) => (
                   <li key={c.id}>
-                    <strong>{c.fullName}</strong> — {c.phone}
-                    {c.branch ? ` (${c.branch.code})` : ''} — id {c.id}
+                    <button
+                      type="button"
+                      className="search-hit-select"
+                      onClick={() => vm.selectCustomerFromSearch(c)}
+                    >
+                      <strong>{c.fullName}</strong> — {c.phone}
+                      {c.branch ? ` (${c.branch.code})` : ''} — id {c.id}
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -227,6 +256,11 @@ export function CustomerVehicleSection({ vm, canWrite }: ExtendedProps) {
               <button type="button" onClick={() => void vm.loadCustomerDetail()}>
                 Load full customer
               </button>
+              {canWrite && (
+                <button type="button" onClick={() => void vm.updateCustomer()}>
+                  Save customer changes
+                </button>
+              )}
             </div>
             {vm.customerDetail && (
               <div className="panel" data-testid="customer-detail-panel">

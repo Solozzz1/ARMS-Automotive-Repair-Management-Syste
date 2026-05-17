@@ -40,6 +40,7 @@ export type JobCardRow = {
   status: string
   technicianId?: string | null
   bayNumber?: string | null
+  notes?: string | null
 }
 
 export type WorkshopDashboard = {
@@ -74,6 +75,32 @@ export type WorkshopDashboard = {
     perBay: Array<{ bay: string; load: number }>
   }
   technicianWorkload?: Array<{ technicianId: string; activeCards: number }>
+}
+
+export type JobPartIssueRow = {
+  id: number
+  jobCardId: number
+  partId: number
+  quantity: string
+  issuedBy: string
+  issuedAt?: string
+  part?: { id: number; partNumber: string; name: string }
+}
+
+export type InvoiceDetailRow = {
+  id: number
+  invoiceNumber: string
+  status: string
+  subtotal: string
+  taxAmount: string
+  total: string
+  lineItems?: Array<{
+    lineType: string
+    description: string
+    quantity: string
+    unitPrice: string
+    lineTotal: string
+  }>
 }
 
 export type WorkshopDirectoryPayload = {

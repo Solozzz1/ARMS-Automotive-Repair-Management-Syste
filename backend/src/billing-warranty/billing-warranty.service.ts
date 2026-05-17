@@ -12,6 +12,7 @@ import { AuditGovernanceService } from '../audit-governance/audit-governance.ser
 import { assertBranchAllowed } from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
 import type { WarrantyClaimStatus } from './billing-warranty.types';
+import { JobPartIssueEntity } from '../job-cards/entities/job-part-issue.entity';
 import { JobCardsService } from '../job-cards/job-cards.service';
 import { TransitionWarrantyClaimDto } from './dto/transition-warranty-claim.dto';
 import { InvoiceEntity } from './entities/invoice.entity';
@@ -87,6 +88,8 @@ export class BillingWarrantyService {
     private readonly warrantyRepository: Repository<WarrantyPackageEntity>,
     @InjectRepository(WarrantyClaimEntity)
     private readonly warrantyClaimRepository: Repository<WarrantyClaimEntity>,
+    @InjectRepository(JobPartIssueEntity)
+    private readonly jobPartIssueRepository: Repository<JobPartIssueEntity>,
     private readonly jobCardsService: JobCardsService,
     private readonly auditGovernanceService: AuditGovernanceService,
     private readonly configService: ConfigService,
@@ -111,22 +114,62 @@ export class BillingWarrantyService {
       );
     }
 
-    const laborHours = parseFloat(
-      this.configService.get<string>('BILLING_LABOR_HOURS_DEFAULT') ?? '1',
-    );
     const laborRate = parseFloat(
       this.configService.get<string>('BILLING_LABOR_RATE_PER_HOUR') ?? '75',
     );
-    const partsCharge = parseFloat(
-      this.configService.get<string>('BILLING_DEFAULT_PARTS_CHARGE') ?? '0',
+    const defaultLaborHours = parseFloat(
+      this.configService.get<string>('BILLING_LABOR_HOURS_DEFAULT') ?? '1',
+    );
+    const markupPct = parseFloat(
+      this.configService.get<string>('BILLING_PARTS_MARKUP_PERCENT') ?? '0',
     );
     const taxRate = parseFloat(
       this.configService.get<string>('BILLING_TAX_RATE_PERCENT') ?? '15',
     );
 
-    const laborLineTotal = roundMoney(laborHours * laborRate);
-    const partsLineTotal = roundMoney(partsCharge);
-    const subtotal = roundMoney(laborLineTotal + partsLineTotal);
+    const laborHours =
+      jobCard.billedLaborHours != null && String(jobCard.billedLaborHours).trim() !== ''
+        ? parseFloat(String(jobCard.billedLaborHours))
+        : defaultLaborHours;
+    const safeLaborHours =
+      Number.isFinite(laborHours) && laborHours >= 0 ? laborHours : defaultLaborHours;
+
+    const laborLineTotal = roundMoney(safeLaborHours * laborRate);
+
+    const issues = await this.jobPartIssueRepository.find({
+      where: { jobCardId: jobCard.id },
+      relations: ['part'],
+      order: { id: 'ASC' },
+    });
+
+    const partLines: {
+      description: string;
+      qty: number;
+      unitPrice: number;
+      lineTotal: number;
+    }[] = [];
+    for (const issue of issues) {
+      const qty = parseFloat(String(issue.quantity));
+      if (!Number.isFinite(qty) || qty <= 0) {
+        continue;
+      }
+      const part = issue.part;
+      const unitCost = parseFloat(String(part.unitCost));
+      const unitSell = roundMoney(
+        (Number.isFinite(unitCost) ? unitCost : 0) * (1 + markupPct / 100),
+      );
+      const lineTotal = roundMoney(qty * unitSell);
+      const label = `${part.name} (${part.partNumber})`;
+      partLines.push({
+        description: label,
+        qty,
+        unitPrice: unitSell,
+        lineTotal,
+      });
+    }
+
+    const partsSum = roundMoney(partLines.reduce((a, p) => a + p.lineTotal, 0));
+    const subtotal = roundMoney(laborLineTotal + partsSum);
     const taxAmount = roundMoney((subtotal * taxRate) / 100);
     const total = roundMoney(subtotal + taxAmount);
 
@@ -148,24 +191,28 @@ export class BillingWarrantyService {
     invoice.invoiceNumber = `ARMS-INV-${String(invoice.id).padStart(6, '0')}`;
     await this.invoiceRepository.save(invoice);
 
-    const lines = [
+    const lines: InvoiceLineItemEntity[] = [
       this.lineItemRepository.create({
         invoiceId: invoice.id,
         lineType: 'labor',
-        description: 'Labor (standard service)',
-        quantity: String(laborHours),
+        description: 'Labor',
+        quantity: String(safeLaborHours),
         unitPrice: String(laborRate),
         lineTotal: String(laborLineTotal),
       }),
-      this.lineItemRepository.create({
-        invoiceId: invoice.id,
-        lineType: 'parts',
-        description: 'Parts and materials',
-        quantity: '1',
-        unitPrice: String(partsLineTotal),
-        lineTotal: String(partsLineTotal),
-      }),
     ];
+    for (const pl of partLines) {
+      lines.push(
+        this.lineItemRepository.create({
+          invoiceId: invoice.id,
+          lineType: 'parts',
+          description: pl.description,
+          quantity: String(pl.qty),
+          unitPrice: String(pl.unitPrice),
+          lineTotal: String(pl.lineTotal),
+        }),
+      );
+    }
     await this.lineItemRepository.save(lines);
 
     await this.auditGovernanceService.recordEvent({
@@ -181,6 +228,29 @@ export class BillingWarrantyService {
     });
 
     return this.findInvoice(invoice.id, auth);
+  }
+
+  async approveInvoice(id: number, auth: AuthContext): Promise<InvoiceEntity> {
+    const inv = await this.findInvoice(id, auth);
+    if (inv.status === 'approved') {
+      throw new BadRequestException('Invoice is already approved.');
+    }
+    if (inv.status === 'void') {
+      throw new BadRequestException('Cannot approve a void invoice.');
+    }
+    inv.status = 'approved';
+    await this.invoiceRepository.save(inv);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'invoice_approved',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `billing-warranty/invoices/${inv.id}`,
+      details: JSON.stringify({
+        invoiceNumber: inv.invoiceNumber,
+        jobCardId: inv.jobCardId,
+      }),
+    });
+    return this.findInvoice(id, auth);
   }
 
   async findInvoice(id: number, auth: AuthContext): Promise<InvoiceEntity> {

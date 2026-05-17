@@ -234,6 +234,14 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
               aria-invalid={Boolean(vm.inventoryErr)}
             />
           </Field>
+          <Field id="arms-inv-xfer-notes" label="Transfer notes (optional)">
+            <input
+              id="arms-inv-xfer-notes"
+              value={vm.transferNotes}
+              onChange={(e) => vm.setTransferNotes(e.target.value)}
+              aria-invalid={Boolean(vm.inventoryErr)}
+            />
+          </Field>
         </div>
         <div className="actions">
           {canWrite && (
@@ -248,6 +256,9 @@ export function InventorySection({ vm, canWrite, canApproveTransfer }: ExtendedP
               </button>
               <button type="button" onClick={() => void vm.transitionTransfer('completed')}>
                 Complete
+              </button>
+              <button type="button" onClick={() => void vm.transitionTransfer('rejected')}>
+                Reject
               </button>
             </>
           )}

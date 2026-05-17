@@ -90,6 +90,16 @@ export class JobCardEntity {
   @Column({ name: 'completed_at', type: 'datetime', nullable: true })
   completedAt!: Date | null;
 
+  /** Billable labor hours captured when moving to completed (optional; falls back to BILLING_LABOR_HOURS_DEFAULT). */
+  @Column({
+    name: 'billed_labor_hours',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
+  billedLaborHours!: string | null;
+
   @CreateDateColumn({ type: 'datetime', name: 'created_at' })
   createdAt!: Date;
 

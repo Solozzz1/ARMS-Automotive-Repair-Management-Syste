@@ -4,9 +4,13 @@ import { InlineAlert } from '../ui/InlineAlert'
 
 type Props = { vm: ArmsAppViewModel }
 
-type ExtendedProps = Props & { canWrite: boolean; canTransition: boolean }
+type ExtendedProps = Props & {
+  canWrite: boolean
+  canTransition: boolean
+  canIssueParts: boolean
+}
 
-export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProps) {
+export function JobWorkshopSection({ vm, canWrite, canTransition, canIssueParts }: ExtendedProps) {
   return (
     <section className="intake dashboard-panel workshop-module">
       <h2>Job cards and workshop</h2>
@@ -114,6 +118,16 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
               aria-invalid={Boolean(vm.jobCardErr)}
             />
           </Field>
+          <Field id="arms-job-billable-hours" label="Billable labor hours (on complete)">
+            <input
+              id="arms-job-billable-hours"
+              value={vm.billedLaborHoursForComplete}
+              onChange={(e) => vm.setBilledLaborHoursForComplete(e.target.value)}
+              inputMode="decimal"
+              placeholder="e.g. 2"
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
         </div>
         <div className="actions">
           {canWrite && (
@@ -126,6 +140,29 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
               Move to in-progress
             </button>
           )}
+          {canTransition && (
+            <button type="button" onClick={() => void vm.moveJobCardToQcPending()}>
+              Move to QC pending
+            </button>
+          )}
+          {canTransition && (
+            <button type="button" onClick={() => void vm.holdJobCard()}>
+              Put on hold
+            </button>
+          )}
+          {canTransition && (
+            <button type="button" onClick={() => void vm.completeJobCard()}>
+              Mark completed
+            </button>
+          )}
+          {canTransition && (
+            <button type="button" onClick={() => void vm.cancelJobCard()}>
+              Cancel job
+            </button>
+          )}
+          <button type="button" onClick={() => void vm.loadJobCardDetail()}>
+            Load job detail
+          </button>
           {!canWrite && !canTransition && (
             <p className="hint">
               Assignments need intake permissions (service advisor, manager, or admin). Moving jobs to in progress is
@@ -144,6 +181,104 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           )}
         </div>
       </fieldset>
+
+      <fieldset>
+        <legend>Issue parts to job</legend>
+        <p className="hint">
+          Uses the job card id above and part id from inventory. Parts must be issued while the job is assigned, in
+          progress, on hold, or awaiting QC—before marking completed for billing.
+        </p>
+        <div className="grid">
+          <Field id="arms-job-part-id" label="Part id">
+            <input
+              id="arms-job-part-id"
+              value={vm.partId}
+              onChange={(e) => vm.setPartId(e.target.value)}
+              inputMode="numeric"
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
+          <Field id="arms-job-part-qty" label="Quantity to issue">
+            <input
+              id="arms-job-part-qty"
+              value={vm.jobPartIssueQty}
+              onChange={(e) => vm.setJobPartIssueQty(e.target.value)}
+              inputMode="decimal"
+              aria-invalid={Boolean(vm.jobCardErr)}
+            />
+          </Field>
+        </div>
+        <div className="actions">
+          {canIssueParts ? (
+            <>
+              <button type="button" onClick={() => void vm.issuePartToJob()}>
+                Issue part to job
+              </button>
+              <button type="button" onClick={() => void vm.loadJobPartIssues()}>
+                Refresh parts issued
+              </button>
+            </>
+          ) : (
+            <p className="hint">
+              Issuing parts requires parts team, service manager, or administrator access.
+            </p>
+          )}
+        </div>
+        {vm.jobPartIssues.length > 0 && (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Part</th>
+                <th>Qty</th>
+                <th>Issued by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vm.jobPartIssues.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.part
+                      ? `${row.part.partNumber} — ${row.part.name}`
+                      : `Part #${row.partId}`}
+                  </td>
+                  <td>{row.quantity}</td>
+                  <td>{row.issuedBy}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Workshop notes</legend>
+        <Field id="arms-job-note" label="Note text">
+          <textarea
+            id="arms-job-note"
+            rows={3}
+            value={vm.jobNoteText}
+            onChange={(e) => vm.setJobNoteText(e.target.value)}
+            aria-invalid={Boolean(vm.jobCardErr)}
+          />
+        </Field>
+        <div className="actions">
+          <button type="button" onClick={() => void vm.addJobCardNote()}>
+            Add note to job
+          </button>
+        </div>
+        {vm.jobCardDetail?.notes ? (
+          <pre className="hint job-notes-preview">{vm.jobCardDetail.notes}</pre>
+        ) : null}
+      </fieldset>
+
+      {vm.jobCardDetail && (
+        <p className="hint" data-testid="job-card-detail-summary">
+          Job <strong>{vm.jobCardDetail.cardNumber ?? vm.jobCardDetail.id}</strong> — status{' '}
+          <strong>{vm.jobCardDetail.status}</strong>
+          {vm.jobCardDetail.technicianId ? ` — tech ${vm.jobCardDetail.technicianId}` : ''}
+          {vm.jobCardDetail.bayNumber ? ` — bay ${vm.jobCardDetail.bayNumber}` : ''}
+        </p>
+      )}
 
       {vm.jobCardErr ? <InlineAlert kind="error">{vm.jobCardErr}</InlineAlert> : null}
       {vm.jobCardMsg ? <InlineAlert kind="success">{vm.jobCardMsg}</InlineAlert> : null}
@@ -208,7 +343,13 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
           <ul className="search-results">
             {vm.jobSearchHits.map((j) => (
               <li key={j.id}>
-                <strong>{j.cardNumber}</strong> — {j.status} (id {j.id})
+                <button
+                  type="button"
+                  className="search-hit-select"
+                  onClick={() => vm.selectJobCardFromSearch(j.id)}
+                >
+                  <strong>{j.cardNumber}</strong> — {j.status} (id {j.id})
+                </button>
               </li>
             ))}
           </ul>
@@ -247,7 +388,13 @@ export function JobWorkshopSection({ vm, canWrite, canTransition }: ExtendedProp
                     {vm.dashboard.activeQueue.slice(0, 25).map((q) => (
                       <tr key={q.id}>
                         <td>
-                          {q.cardNumber ?? `#${q.id}`}
+                          <button
+                            type="button"
+                            className="search-hit-select"
+                            onClick={() => vm.selectJobCardFromSearch(q.id)}
+                          >
+                            {q.cardNumber ?? `#${q.id}`}
+                          </button>
                           <br />
                           <span className="hint">
                             {q.customerName} / {q.vehiclePlate}

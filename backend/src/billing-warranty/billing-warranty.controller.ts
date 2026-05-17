@@ -18,6 +18,7 @@ import type { RequestWithAuth } from '../auth-access/request-with-auth';
 import {
   BILLING_READ_ROLES,
   BILLING_WRITE_ROLES,
+  INVOICE_APPROVE_ROLES,
   WARRANTY_CLAIM_TRANSITION_ROLES,
 } from './billing-warranty.roles';
 import { BillingWarrantyService } from './billing-warranty.service';
@@ -40,6 +41,16 @@ export class BillingWarrantyController {
       jobCardId,
       req.authContext!,
     );
+  }
+
+  @Post('invoices/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @Roles(...INVOICE_APPROVE_ROLES)
+  approveInvoice(
+    @Param('id', ParsePositiveIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.approveInvoice(id, req.authContext!);
   }
 
   @Get('invoices/:id')

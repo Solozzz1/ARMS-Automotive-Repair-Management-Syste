@@ -49,6 +49,16 @@ export function ComplianceSection({ vm }: Props) {
       {showAudit ? (
         <fieldset>
           <legend>Audit trail (stored events)</legend>
+          <div className="grid">
+            <label className="field">
+              <span className="field-label">Event type filter (optional)</span>
+              <input
+                value={vm.complianceAuditEventType}
+                onChange={(e) => vm.setComplianceAuditEventType(e.target.value)}
+                placeholder="e.g. invoice_issued"
+              />
+            </label>
+          </div>
           <div className="actions">
             <button type="button" onClick={() => void vm.loadComplianceAuditEvents()}>
               Load recent audit events
