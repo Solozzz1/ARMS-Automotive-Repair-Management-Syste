@@ -1,7 +1,7 @@
 # ARMS User Manual
 
 **Automotive Repair Management System (ARMS)** · CROCO Motors  
-**Document version:** 2.4 · **May 2026**
+**Document version:** 2.5 · **May 2026**
 
 ---
 
@@ -31,8 +31,8 @@ Technical install steps for developers remain in the repository `README.md`. Eve
 6. [Customer and vehicle records](#6-customer-and-vehicle-records)
 7. [Job cards and workshop operations](#7-job-cards-and-workshop-operations)
 8. [Inventory and parts](#8-inventory-and-parts)
-9. [**Billing, receipts, and warranty**](#9-billing-receipts-and-warranty) ← *core financial process*
-10. [Analytics and compliance](#10-analytics-and-compliance)
+9. [**Billing, receipts, and warranty**](#9-billing-receipts-and-warranty) ← *invoices, PDFs, warranty*
+10. [Analytics and compliance](#10-analytics-and-compliance) ← *KPI and CSV reports*
 11. [Staff administration](#11-staff-administration)
 12. [Complete repair-to-payment workflow](#12-complete-repair-to-payment-workflow)
 13. [Branch access and privacy](#13-branch-access-and-privacy)
@@ -93,7 +93,7 @@ Attach **four screenshots** below when you publish this manual (Word, PDF, or th
 1. **Your role controls everything** — tabs, buttons, and whether you see invoice amounts in service history.
 2. **Billing only starts after the job is finished** — the job card must be in status `completed` before finance can create an invoice.
 3. **An invoice is the system’s customer receipt** — numbered `ARMS-INV-######`, with line items, tax, and total; download as HTML or PDF.
-4. **One invoice per job card** — you cannot bill the same job twice; create a warranty pack from that invoice next.
+4. **One active invoice per job card** — only one non-void invoice at a time; void a mistaken invoice to re-bill the same job ([§9.9](#99-void-invoice-correction)).
 5. **There is no public sign-up** — ask **Staff** administrators for an account.
 
 ### 1.3 “I want to…” index
@@ -104,12 +104,14 @@ Attach **four screenshots** below when you publish this manual (Word, PDF, or th
 | Open and assign a repair job | [§7](#7-job-cards-and-workshop-operations) |
 | Finish a job so finance can bill | [§7.3](#73-job-status-lifecycle-must-read-before-billing) |
 | Issue parts to a job (before billing) | [§7.5](#75-parts-issued-to-a-job-link-to-inventory) |
-| Create a customer receipt (invoice) | [§9.6](#96-step-by-step-create-an-invoice-receipt) |
-| Load an existing invoice for a job | [§9.6](#96-step-by-step-create-an-invoice-receipt) ( **Load invoice for job** ) |
-| Approve an invoice (finance) | [§9.7](#97-approve-invoice-finance) |
-| Print or email a PDF invoice | [§9.10](#910-downloading-receipt-and-warranty-documents) |
-| Generate warranty paperwork | [§9.9](#99-step-by-step-generate-warranty-evidence-pack) |
-| Export finance / KPI reports (CSV) | [§10.1](#101-analytics-finance--executives) |
+| Create a customer receipt (invoice) | [§9.7](#97-step-by-step-create-an-invoice-receipt) |
+| Load an existing invoice for a job | [§9.7](#97-step-by-step-create-an-invoice-receipt) (**Load invoice for job**) |
+| Approve or void an invoice (finance) | [§9.8](#98-approve-invoice-finance), [§9.9](#99-void-invoice-correction) |
+| Print or save invoice / warranty PDF | [§9.11](#911-downloading-receipt-and-warranty-documents-pdf-and-html) |
+| Generate warranty paperwork | [§9.10](#910-step-by-step-generate-warranty-evidence-pack) |
+| Run a warranty claim workflow | [§9.12](#912-warranty-claims-after-the-pack) |
+| Download KPI or finance CSV reports | [§10.2](#102-how-to-run-reports-and-exports) |
+| Understand billing vs reporting | [§10.4](#104-billing-documents-vs-management-reports) |
 | See past invoices on a customer | [§6.5](#65-service-history-and-billing-visibility) |
 | Add a new staff login | [§11](#11-staff-administration) |
 | Reset a forgotten password | [§3.3](#33-forgot-password-and-reset) |
@@ -454,11 +456,52 @@ Use this checklist every time:
 - [ ] Customer and vehicle exist and match the job.
 - [ ] Job card id is correct (from workshop search or dashboard).
 - [ ] Job status is **`completed`** (not in progress or QC only).
-- [ ] No invoice already exists for this job (system allows **one invoice per job card**).
+- [ ] No **active** invoice for this job (**Load invoice for job** should show none, or you plan to void an existing invoice first — [§9.9](#99-void-invoice-correction)).
 - [ ] You are signed in with a role that can **write** billing (e.g. finance).
 - [ ] You have access to the job’s **branch** (finance org-wide roles can bill across branches).
 
-### 9.5 End-to-end billing flow (system)
+### 9.5 Billing & Warranty screen reference
+
+Open the **Billing & Warranty** tab on the dashboard. The panel is grouped as follows.
+
+**Invoice and warranty pack** (fields and actions)
+
+| UI element | Purpose |
+|------------|---------|
+| **Job card id (completed)** | Same id as **Job Cards & Workshop**; required to create or load billing for a job |
+| **Invoice id** | Numeric id returned when an invoice is created or loaded; needed for downloads and warranty |
+| **Warranty pack id** | Filled after **Generate warranty pack**; needed for warranty documents and claims |
+| **Load invoice for job** | Loads the **active** (non-void) invoice for the job id, plus warranty pack and claim ids when they exist |
+| **Load invoice detail** | Refreshes the detail table for the current **Invoice id** (status, lines, totals) |
+| **Create invoice from job** | Creates `ARMS-INV-######` from a **completed** job (disabled for executives) |
+| **Generate warranty pack** | Builds `ARMS-WAR-######` from the current invoice (not on void invoices) |
+| **Approve invoice (finance)** | Sets status `approved` (enabled only while status is `issued`) |
+| **Void invoice (correction)** | Sets status `void`; then you may create a new invoice for the same job |
+| **Invoice HTML / Invoice PDF** | Customer receipt — PDF is the file to print or archive |
+| **Warranty HTML / Warranty PDF** | Internal / OEM warranty evidence file |
+
+After **Load invoice detail** or a successful create/load, a **detail panel** shows invoice number, **status**, total, and a line-item table (labor and parts).
+
+**Invoice statuses**
+
+| Status | Meaning | Typical next step |
+|--------|---------|-------------------|
+| `issued` | Invoice created; totals fixed | Deliver PDF to customer; optional **Approve** |
+| `approved` | Finance sign-off recorded | Warranty pack / period-close reporting |
+| `void` | Cancelled for correction | **Create invoice from job** again on the same job card |
+
+**Warranty claim workflow** (visible when your role can write billing and advance claims)
+
+| Button | When to use |
+|--------|-------------|
+| **Submit warranty claim** | Once per pack; starts at `submitted` |
+| **Mark under review** | From `submitted` |
+| **Withdraw claim** | From `submitted` |
+| **Approve claim** / **Reject claim** | From `under_review`; reject needs **Rejection reason** |
+
+**Executive** users: can **load** and **download** documents and see claim status read-only; cannot create invoices, packs, or move claims.
+
+### 9.6 End-to-end billing flow (system)
 
 ```mermaid
 sequenceDiagram
@@ -480,7 +523,7 @@ sequenceDiagram
   F->>ARMS: Optional warranty claim workflow
 ```
 
-### 9.6 Step-by-step: create an invoice (receipt)
+### 9.7 Step-by-step: create an invoice (receipt)
 
 **Module:** **Billing & Warranty**  
 **Who:** finance, finance_approver, service_manager, admin, system_supervisor (not `executive`)
@@ -493,14 +536,14 @@ sequenceDiagram
 6. On success:
    - Message shows **`Invoice ARMS-INV-###### created`**.
    - **Invoice id** field fills automatically—keep it for downloads and warranty.
-7. Verify line items and totals by downloading **Invoice HTML** or **Invoice PDF** ([§9.10](#910-downloading-receipt-and-warranty-documents)).
+7. Verify line items and totals by downloading **Invoice HTML** or **Invoice PDF** ([§9.11](#911-downloading-receipt-and-warranty-documents-pdf-and-html)).
 
 **What the system creates**
 
 | Field | Example | Notes |
 |-------|---------|-------|
 | Invoice number | `ARMS-INV-000012` | Shown to customer |
-| Status | `issued` (then `approved` after finance approval) | `void` exists for corrections—contact admin if needed |
+| Status | `issued` (then `approved` or `void`) | See [§9.9](#99-void-invoice-correction) to void and re-issue |
 | Branch | Job’s branch | Printed on document |
 | Customer / vehicle | From job | On PDF header |
 | Subtotal / tax / total | Calculated | See appendix for formulas |
@@ -510,11 +553,11 @@ sequenceDiagram
 | Error message (typical) | What to do |
 |-------------------------|------------|
 | Invoice can only be generated from a **completed** job card | Complete job in workshop ([§7.3](#73-job-status-lifecycle-must-read-before-billing)) |
-| Invoice **already exists** for job card X | Use existing **Invoice id**; do not create again |
+| Invoice **already exists** for job card X | **Load invoice for job**; use existing **Invoice id**, or **void** then create again ([§9.9](#99-void-invoice-correction)) |
 | Job card not found | Check id; verify branch access |
 | Forbidden / 403 | Your role cannot bill that branch—use finance org-wide account or branch finance user |
 
-### 9.7 Approve invoice (finance)
+### 9.8 Approve invoice (finance)
 
 After reviewing the receipt, finance may record formal approval in ARMS:
 
@@ -524,7 +567,7 @@ After reviewing the receipt, finance may record formal approval in ARMS:
 
 This does not change line totals; it records that finance signed off the bill. Create the invoice first; you cannot approve before issuance.
 
-### 9.8 Void invoice (correction)
+### 9.9 Void invoice (correction)
 
 When an invoice was issued in error, finance may void it and re-issue from the same completed job card:
 
@@ -535,11 +578,11 @@ When an invoice was issued in error, finance may void it and re-issue from the s
 
 **Restrictions:** void is blocked while a warranty claim on that invoice is `submitted` or `under_review`. You cannot generate a warranty pack for a void invoice. **Load invoice for job** returns only the active (non-void) invoice for a job.
 
-### 9.9 Step-by-step: generate warranty evidence pack
+### 9.10 Step-by-step: generate warranty evidence pack
 
-**Prerequisite:** Invoice exists for the job.
+**Prerequisite:** Invoice exists for the job (status `issued` or `approved`, not `void`).
 
-1. Ensure **Invoice id** is set (from [§9.6](#96-step-by-step-create-an-invoice-receipt) or **Load invoice for job**).
+1. Ensure **Invoice id** is set (from [§9.7](#97-step-by-step-create-an-invoice-receipt) or **Load invoice for job**).
 2. Click **Generate warranty pack**.
 3. On success:
    - Message: **`Warranty pack ARMS-WAR-###### generated`**.
@@ -548,7 +591,7 @@ When an invoice was issued in error, finance may void it and re-issue from the s
 
 **One warranty pack per invoice**—duplicate generation is rejected.
 
-### 9.10 Downloading receipt and warranty documents
+### 9.11 Downloading receipt and warranty documents (PDF and HTML)
 
 Still in **Billing & Warranty**, use the document buttons:
 
@@ -573,9 +616,18 @@ Give the customer the **Invoice PDF** (and your dealership’s payment instructi
 
 *(See **Figure 4** in [System screenshots](#system-screenshots-figures).)*
 
-### 9.11 Warranty claims (after the pack)
+### 9.12 Warranty claims (after the pack)
 
 A **warranty claim** is a separate approval workflow tied to a warranty pack. It is used when a pack must be **submitted, reviewed, approved, or rejected**.
+
+**Step-by-step (Billing & Warranty panel)**
+
+1. Complete [§9.10](#910-step-by-step-generate-warranty-evidence-pack) so **Warranty pack id** is set.
+2. Click **Submit warranty claim** (once per pack). **Warranty claim id** fills; status is `submitted`.
+3. Click **Mark under review** when the pack is ready for finance review.
+4. Finance: click **Approve claim** or **Reject claim**. For reject, enter **Rejection reason** first.
+5. Optional: **Withdraw claim** from `submitted` if the submission should be cancelled.
+6. Download **Warranty PDF** again to include resolved claim status on the document when applicable.
 
 **Statuses and flow**
 
@@ -597,7 +649,7 @@ stateDiagram-v2
 
 In the **Billing & Warranty** panel, after a warranty pack exists, users with billing write access see **Warranty claim workflow** buttons (submit, under review, withdraw, approve, reject). **Executive** accounts see claim status read-only when a claim is loaded. Approved/rejected claims appear on warranty PDFs when present.
 
-### 9.12 Where billing data appears elsewhere
+### 9.13 Where billing data appears elsewhere
 
 | Location | What you see |
 |----------|--------------|
@@ -606,7 +658,7 @@ In the **Billing & Warranty** panel, after a warranty pack exists, users with bi
 | **Analytics** | Invoice turnaround minutes, warranty rejection %, invoices issued counts |
 | **Compliance → audit** (admins) | Events `invoice_issued`, `warranty_package_generated`, `warranty_claim_*` |
 
-### 9.13 Billing responsibilities (RACI summary)
+### 9.14 Billing responsibilities (RACI summary)
 
 | Step | Service advisor | Service manager | Technician | Parts | Finance |
 |------|-----------------|-----------------|------------|-------|---------|
@@ -616,9 +668,10 @@ In the **Billing & Warranty** panel, after a warranty pack exists, users with bi
 | Issue parts to job | I | A | I | **R** | I |
 | Mark job `completed` | I | **R** | **R** | | I |
 | Create invoice (receipt) | | I | | | **R** |
-| Approve invoice | | I | | | **R** |
-| Warranty pack | | I | | | **R** |
-| Customer PDF | | I | | | **R** |
+| Approve / void invoice | | I | | | **R** |
+| Warranty pack & claim | | I | | | **R** |
+| Customer / warranty PDF | | I | | | **R** |
+| KPI & finance CSV reports | | I | | | **R** / executive |
 
 *R = responsible, A = accountable, I = informed*
 
@@ -626,21 +679,87 @@ In the **Billing & Warranty** panel, after a warranty pack exists, users with bi
 
 ## 10. Analytics and compliance
 
-### 10.1 Analytics (finance / executives)
+This section covers **management reporting** (KPIs and CSV exports). It does **not** produce customer-facing PDF receipts—that is always [§9 Billing](#9-billing-receipts-and-warranty).
 
-**Exports:** Analytics provides **KPI snapshots and finance CSV downloads** only. Customer **invoice PDFs** and **warranty PDFs** are generated under **Billing & Warranty** ([§9.10](#910-downloading-receipt-and-warranty-documents)), not in Analytics.
+### 10.1 Who can use Analytics
 
-Open **Analytics** (KPIs load automatically when you open the tab). Set optional **Branch id**, **From**, **To** dates, then:
+| Role | Analytics tab | Typical use |
+|------|---------------|-------------|
+| executive | Yes | Dashboard KPIs, branch comparison, CSV exports |
+| service_manager | Yes | Workshop and billing KPIs for their scope |
+| finance, finance_approver | Yes | Period close, invoice register, revenue summary |
+| admin, system_supervisor | Yes | Org-wide reporting |
+| service_advisor, technician, parts_team | No | Use workshop or billing modules instead |
 
-- **Load KPI snapshot** — cycle time, bay utilisation, stock-out rate, parts billing coverage, invoice turnaround, warranty metrics. Empty or zero values usually mean no jobs/invoices in the selected branch and date range, or the workshop has not yet completed jobs and issued parts.
-- **Load branch comparison** — charts across branches.
-- **Download KPI snapshot (CSV)** — same filters as above; spreadsheet-friendly KPI export.
-- **Download invoice register (CSV)** — one row per issued invoice in range (invoice number, job, branch, status, subtotal, tax, total, issued date). Requires a role with analytics access (finance, executive, admin, system_supervisor).
-- **Download revenue summary (CSV)** — aggregated revenue by branch for the filter window.
+Branch-scoped roles see **one branch** in comparisons; org-wide roles see **all branches**.
 
-Use for management reviews and finance reconciliation—not for creating invoices. If a download fails, read the error message on the panel (often authentication, branch scope, or API unavailable).
+### 10.2 How to run reports and exports
 
-### 10.2 Compliance (governance)
+**Module:** **Analytics** (dashboard tab)  
+**Output formats:** on-screen KPIs, charts, and **CSV downloads** (open in Excel or similar). There is **no PDF export** in Analytics.
+
+**Before you start**
+
+1. Sign in with a role that includes the **Analytics** tab.
+2. Open **Analytics** — an initial KPI snapshot loads automatically when the tab opens.
+3. Optional filters (apply before load or download):
+   - **Branch id filter** — leave empty for all branches (if your role allows), or enter e.g. `1` for HQ only.
+   - **From** / **To** — ISO dates such as `2026-01-01` and `2026-05-31` to limit jobs and invoices in the sample.
+
+**Step-by-step: refresh KPIs on screen**
+
+1. Set filters if needed.
+2. Click **Load KPI snapshot** to refresh numbers and the branch comparison charts.
+3. Read the summary strip (cycle time, bay utilisation, stock-out rate, parts billing coverage, warranty reject %, invoice turnaround, etc.).
+4. Scroll to **metric definitions** for what each KPI means.
+
+**Step-by-step: export KPI snapshot (CSV)**
+
+1. Set the same **Branch id**, **From**, and **To** filters you want in the file.
+2. Click **Download KPI snapshot (CSV)**.
+3. Save the downloaded file; it contains one row of KPI values for the filter window.
+
+**Step-by-step: export invoice register (CSV)**
+
+Use this for **finance reconciliation** and audit of individual invoices (not for re-printing customer receipts).
+
+1. Set date range (and branch if needed).
+2. Click **Download invoice register (CSV)**.
+3. The file lists invoice-level and line-level detail for invoices **issued** in the filter window (invoice number, job, branch, status, amounts, dates).
+
+**Step-by-step: export revenue summary (CSV)**
+
+Use this for **totals by branch** (counts and sum of subtotal, tax, total).
+
+1. Set date range (and branch if needed).
+2. Click **Download revenue summary (CSV)**.
+3. Open in a spreadsheet for management or period-close packs.
+
+**If a download fails**
+
+- Confirm dates are valid ISO format (`YYYY-MM-DD`).
+- Widen the date range or clear branch filter if the sample is empty.
+- Ensure you are still signed in; retry **Load KPI snapshot** first.
+- Customer PDFs are **not** downloaded from this tab—use **Billing & Warranty** ([§9.11](#911-downloading-receipt-and-warranty-documents-pdf-and-html)).
+
+### 10.3 Live KPI mode (optional)
+
+1. In **Analytics**, check **Near real-time KPI refresh**.
+2. KPI figures update from a live stream while the tab stays open; branch comparison refreshes on an interval.
+3. Use for workshop floor displays or monitoring during busy periods—not required for normal month-end reporting.
+4. Uncheck the box to stop live updates.
+
+### 10.4 Billing documents vs management reports
+
+| Need | Where to go | What you get |
+|------|-------------|--------------|
+| Customer receipt / tax invoice for one job | **Billing & Warranty** | **Invoice PDF** or HTML ([§9.11](#911-downloading-receipt-and-warranty-documents-pdf-and-html)) |
+| Warranty evidence for one invoice | **Billing & Warranty** | **Warranty PDF** or HTML |
+| List of all invoices in a period | **Analytics** | **Download invoice register (CSV)** |
+| Revenue totals by branch | **Analytics** | **Download revenue summary (CSV)** |
+| Workshop performance KPIs | **Analytics** | On-screen KPIs or **Download KPI snapshot (CSV)** |
+
+### 10.5 Compliance (governance)
 
 - **Load release gates and posture** — implementation readiness indicators.
 - **Audit trail** (admin / system_supervisor only) — investigate `invoice_issued` and related events.
@@ -694,15 +813,15 @@ Use this as a **single checklist** from arrival to customer receipt.
 
 11. **Billing & Warranty:** enter **job card id** → optional **Load invoice for job** → **Create invoice from job** (if none exists).  
 12. Review line items and totals; **Invoice PDF** → print or send to customer (**receipt**).  
-13. Optional: **Approve invoice (finance)** after internal review ([§9.7](#97-approve-invoice-finance)).  
-14. **Generate warranty pack** from invoice.  
-15. **Warranty PDF** for warranty file / OEM process.  
-16. Optional: warranty claim submission and approval ([§9.11](#911-warranty-claims-after-the-pack)).
+13. Optional: **Approve invoice (finance)** after internal review ([§9.8](#98-approve-invoice-finance)).  
+14. **Generate warranty pack** from invoice ([§9.10](#910-step-by-step-generate-warranty-evidence-pack)).  
+15. **Warranty PDF** for warranty file / OEM process ([§9.11](#911-downloading-receipt-and-warranty-documents-pdf-and-html)).  
+16. Optional: warranty claim submission and approval ([§9.12](#912-warranty-claims-after-the-pack)).
 
 ### Phase D — Record (any authorized role)
 
 17. **Customer & Vehicle → service history:** confirm job shows invoice number and total (or restricted per branch rules).  
-18. **Analytics:** optional invoice register / revenue CSV exports for period close ([§10.1](#101-analytics-finance--executives)).  
+18. **Analytics:** optional invoice register / revenue CSV exports for period close ([§10.2](#102-how-to-run-reports-and-exports)).  
 19. File documents per dealership policy.
 
 ---
@@ -757,7 +876,7 @@ Passwords are set only in `backend/.env` (`ARMS_SUPER_ADMIN_PASSWORD`, `ARMS_BRA
 |---------|----------|
 | Cannot create invoice | Job must be `completed`; check status in workshop dashboard; `executive` cannot create invoices |
 | Invoice already exists | Click **Load invoice for job** or use existing **Invoice id**; download PDF again—do not create again |
-| Wrong total on receipt | Labor: verify **Billable labor hours** at completion; parts: verify parts were **issued to job** before completion and catalog **unit cost**; then check [§16](#16-appendix-settings-that-affect-billing). Totals are fixed at invoice creation—re-issue only via admin process if job was billed incorrectly |
+| Wrong total on receipt | Labor: verify **Billable labor hours** at completion; parts: verify parts were **issued to job** before completion and catalog **unit cost**; then check [§16](#16-appendix-settings-that-affect-billing). Totals are fixed at invoice creation—**void** the invoice and create a new one for the same job ([§9.9](#99-void-invoice-correction)) if correction is needed |
 | Parts missing on invoice | Parts were not issued to the job before **Mark completed**—issue parts on a new job or adjust process; existing invoice lines are not rebuilt automatically |
 | Cannot download PDF | Check invoice id; ensure billing tab access; try HTML first |
 | Need to void and re-bill | Void invoice (finance), then create invoice from same completed job again |
@@ -823,6 +942,7 @@ Mail-related: `ARMS_PUBLIC_APP_URL`, `ARMS_SMTP_*` (password reset only—not in
 | 2.2 | May 2026 | Workshop QC/complete, billable labor hours, issue parts to job; invoice lines from issued parts + labor; invoice approval; finance CSV exports; executive billing read-only; updated repair-to-payment workflow and troubleshooting |
 | 2.3 | May 2026 | Development accounts (super-admin, branch-admin); sign-in troubleshooting (API unreachable vs invalid credentials) |
 | 2.4 | May 2026 | Void invoice and re-issue; billing claim UI documented; analytics CSV vs billing PDF clarified |
+| 2.5 | May 2026 | Billing screen reference; step-by-step reports/exports; expanded warranty claim and PDF vs CSV guidance |
 
 ---
 
