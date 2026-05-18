@@ -837,4 +837,7 @@ In backend/.env: set ARMS_SUPER_ADMIN_PASSWORD (min 8 chars) and optionally ARMS
 Run npm run bootstrap or npm run ensure-super-admin -- --force.
 Start with npm run dev from the repo root (not frontend-only).
 Sign in with login id super-admin (not the role name system_supervisor).
-Optional smoke check: npm run verify-auth.
+
+pm run migration:run    # applies InvoiceVoidReissue migration
+npm run dev
+npm run verify-billing # optional smoke check
