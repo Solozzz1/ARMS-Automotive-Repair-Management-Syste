@@ -41,6 +41,15 @@ Then sign in at the SPA and use the **Staff** tab (staff directory) to add users
 
 **Branch admin (`admin` role):** set `ARMS_BRANCH_ADMIN_PASSWORD` in `backend/.env`, then `npm run ensure-branch-admin` (or `cd backend && npm run ensure-branch-admin -- --force` to reset).
 
+| Login id (default) | Role | Purpose |
+|--------------------|------|---------|
+| `super-admin` (`ARMS_SUPER_ADMIN_LOGIN_ID`) | `system_supervisor` | Org-wide staff administration |
+| `branch-admin` (`ARMS_BRANCH_ADMIN_LOGIN_ID`) | `admin` | Branch-scoped administrator |
+
+When `ARMS_SUPER_ADMIN_PASSWORD` / `ARMS_BRANCH_ADMIN_PASSWORD` are set (min 8 characters), `npm run bootstrap` runs the ensure scripts automatically (`--force`). Use the same `backend/.env` for the API and ensure scripts; prefer `SQLITE_PATH` in `backend/.env` only so the API and CLI share one database file.
+
+**Verify auth (automated):** `npm run verify-auth` runs E2E tests for JWT login patterns matching super-admin and branch-admin accounts.
+
 **After new migrations:** run `npm run migration:run` from the **repo root** (or `cd backend && npm run migration:run`) after pulling new migrations. You can also re-run `npm run bootstrap` on a machine that already has `.env` — the script will skip copying and still apply migrations.
 
 ## Run locally
@@ -78,6 +87,7 @@ URLs: API `http://127.0.0.1:3000` or `http://localhost:3000` when on default por
 | `npm run migration:revert` | Revert last migration batch (`backend/` only) |
 | `npm run ensure-super-admin` | Create/update `system_supervisor` login (see `backend/.env` passwords) |
 | `npm run ensure-branch-admin` | Create/update branch `admin` login (see `backend/.env`) |
+| `npm run verify-auth` | E2E: JWT login for provisioned super-admin and branch-admin patterns |
 | `npm run dev` | **API + SPA** together (watch + Vite) |
 | `npm run dev:backend` | `backend` watch only |
 | `npm run dev:frontend` | Vite dev server only |

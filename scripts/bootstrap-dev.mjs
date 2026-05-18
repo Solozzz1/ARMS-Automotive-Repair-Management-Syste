@@ -116,10 +116,81 @@ copyIfMissing('.env.example', '.env');
 console.log('\nRunning backend migrations (sql.js / SQLite)...\n');
 runBackendMigrations();
 
+function loadBackendEnvIntoProcess() {
+  const req = createRequire(join(root, 'backend', 'package.json'));
+  const { config } = req('dotenv');
+  const rootEnv = join(root, '.env');
+  const backendEnv = join(root, 'backend', '.env');
+  if (existsSync(rootEnv)) config({ path: rootEnv });
+  if (existsSync(backendEnv)) config({ path: backendEnv, override: true });
+}
+
+function passwordMeetsMin(envKey) {
+  return (process.env[envKey] ?? '').trim().length >= 8;
+}
+
+function runEnsureScript(scriptFile, extraArgs = []) {
+  const backendDir = join(root, 'backend');
+  const tsNodeBin = resolveTsNodeBin(backendDir);
+  if (!tsNodeBin) {
+    console.warn(`skip ${scriptFile}: ts-node not found`);
+    return false;
+  }
+  const args = [
+    tsNodeBin,
+    '--project',
+    'tsconfig.scripts.json',
+    `scripts/${scriptFile}`,
+    ...extraArgs,
+  ];
+  const r = spawnSync(process.execPath, args, {
+    cwd: backendDir,
+    encoding: 'utf-8',
+    env: { ...process.env },
+    stdio: ['inherit', 'pipe', 'pipe'],
+  });
+  const stdout = r.stdout ?? '';
+  const stderr = r.stderr ?? '';
+  if (stdout) process.stdout.write(stdout);
+  if (stderr) process.stderr.write(stderr);
+  return r.status === 0;
+}
+
+console.log('\nProvisioned dev accounts (when passwords are set in backend/.env)…\n');
+loadBackendEnvIntoProcess();
+
+const superPwOk = passwordMeetsMin('ARMS_SUPER_ADMIN_PASSWORD');
+const branchPwOk = passwordMeetsMin('ARMS_BRANCH_ADMIN_PASSWORD');
+
+if (superPwOk) {
+  if (!runEnsureScript('ensure-super-admin.ts', ['--force'])) {
+    console.warn('ensure-super-admin did not complete successfully.');
+  }
+} else {
+  console.warn(
+    'ARMS_SUPER_ADMIN_PASSWORD is not set (min 8 chars) in backend/.env — login id "super-admin" will not exist until you set it and run: npm run ensure-super-admin -- --force',
+  );
+}
+
+if (branchPwOk) {
+  if (!runEnsureScript('ensure-branch-admin.ts', ['--force'])) {
+    console.warn('ensure-branch-admin did not complete successfully.');
+  }
+} else {
+  console.log(
+    'Optional: set ARMS_BRANCH_ADMIN_PASSWORD in backend/.env and re-run bootstrap or npm run ensure-branch-admin.',
+  );
+}
+
 console.log(
   '\nBootstrap complete. Next steps:\n' +
-    '  • Set ARMS_SUPER_ADMIN_PASSWORD in backend/.env → npm run ensure-super-admin (platform system_supervisor).\n' +
-    '  • Optional: ARMS_BRANCH_ADMIN_PASSWORD → npm run ensure-branch-admin (branch admin role).\n' +
-    '  • Optional SPA chrome: see frontend/.env.example (VITE_SHOW_MODULE_ROADMAP, VITE_SHOW_API_STATUS).\n' +
-    '  • Start stack: npm run dev',
+    (superPwOk
+      ? '  • Super admin: sign in with login id from ARMS_SUPER_ADMIN_LOGIN_ID (default super-admin).\n'
+      : '  • Set ARMS_SUPER_ADMIN_PASSWORD in backend/.env → npm run ensure-super-admin -- --force\n') +
+    (branchPwOk
+      ? '  • Branch admin: sign in with ARMS_BRANCH_ADMIN_LOGIN_ID (default branch-admin).\n'
+      : '  • Optional: ARMS_BRANCH_ADMIN_PASSWORD → npm run ensure-branch-admin\n') +
+    '  • Smoke-test auth: npm run verify-auth\n' +
+    '  • Start stack: npm run dev (from repo root)\n' +
+    '  • Optional SPA chrome: frontend/.env.example (VITE_SHOW_API_STATUS, VITE_SHOW_MODULE_ROADMAP)',
 );

@@ -10,25 +10,18 @@
  * ARMS_BRANCH_ADMIN_BRANCH_ID (default 1), optional ARMS_BRANCH_ADMIN_PASSWORD_RESET_EMAIL.
  */
 import 'reflect-metadata';
-import { config } from 'dotenv';
 import * as bcrypt from 'bcrypt';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { ArmsUserEntity } from '../src/auth-access/entities/arms-user.entity';
+import { loadBackendEnvFiles } from '../src/database/load-backend-env';
 import {
   resolveBackendPackageRoot,
   resolveSqlitePathForBackend,
 } from '../src/database/resolve-sqlite-path';
 
 const backendRoot = resolveBackendPackageRoot(__dirname);
-
-const envCandidates = [
-  join(backendRoot, '.env'),
-  join(backendRoot, '..', '.env'),
-];
-const envPath = envCandidates.find((p) => existsSync(p));
-config(envPath ? { path: envPath } : undefined);
+loadBackendEnvFiles(backendRoot);
 
 const force = process.argv.includes('--force');
 

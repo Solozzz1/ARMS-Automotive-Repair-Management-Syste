@@ -69,10 +69,16 @@ export function errorMessageFromHttpFailure(status: number, bodyText: string): s
 
 const NETWORK_ERR_RE = /econnrefused|enotfound|etimedout|networkerror|failed to fetch|load failed|fetch failed/i
 
+/** Shown on the login page when the health check fails (dev connectivity). */
+export const LOGIN_API_UNREACHABLE_HINT =
+  'The API is not reachable. From the repository root run `npm run dev` (starts the API on port 3000 and aligns the Vite proxy). ' +
+  'If you run the SPA alone, start the backend first and set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to match the port the API logs (for example http://127.0.0.1:3000).'
+
 const CONNECT_HINT =
   'Could not connect to the API (connection refused or unreachable). ' +
-  'Start the backend from the `backend` folder, confirm it logs the port it is listening on, ' +
-  'and set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to that URL (for example http://localhost:3000).'
+  'From the repository root run `npm run dev` (recommended). ' +
+  'Otherwise start the backend, confirm the listening port, and set `VITE_DEV_PROXY_TARGET` in `frontend/.env` to that URL (for example http://127.0.0.1:3000). ' +
+  'Wrong login id or password returns a different message (invalid credentials), not this one.'
 
 function flattenedErrorText(err: Error): string {
   if (err.name === 'AggregateError' && 'errors' in err) {

@@ -1,7 +1,7 @@
 # ARMS User Manual
 
 **Automotive Repair Management System (ARMS)** · CROCO Motors  
-**Document version:** 2.2 · **May 2026**
+**Document version:** 2.3 · **May 2026**
 
 ---
 
@@ -718,13 +718,25 @@ Job cards belong to one branch. The invoice is issued at **that job’s branch**
 
 ## 14. Troubleshooting
 
+### 14.0 Development accounts (local setup only)
+
+These logins are created by IT during environment setup (`npm run bootstrap` / `ensure-super-admin` / `ensure-branch-admin` in the developer README). They are **not** end-customer accounts.
+
+| Login id (default) | Role | Typical use |
+|--------------------|------|-------------|
+| `super-admin` | `system_supervisor` | Create staff logins for all branches; org-wide Staff tab |
+| `branch-admin` | `admin` | Branch-scoped staff and operations |
+
+Passwords are set only in `backend/.env` (`ARMS_SUPER_ADMIN_PASSWORD`, `ARMS_BRANCH_ADMIN_PASSWORD`, minimum 8 characters). Never share or commit passwords.
+
 ### 14.1 Authentication
 
-| Problem | Solution |
-|---------|----------|
-| `Failed to fetch` on login | API not running; in dev use `npm run dev` from repo root |
-| Invalid credentials | Check login id; reset password via admin |
-| Missing module tab | Role has no access—request role change |
+| Problem | What you see | Solution |
+|---------|--------------|----------|
+| API unreachable on sign-in | “Could not connect to the API” or “API is not reachable”; Sign in disabled while checking | Backend not running or wrong proxy. From repo root run `npm run dev`. If you start only the SPA, start the API first and align `VITE_DEV_PROXY_TARGET` with the API port |
+| Wrong password or login id | “Invalid login id or password” (HTTP 401) | Use exact login id (`super-admin`, not the role name). Reset via `npm run ensure-super-admin -- --force` (IT) or branch admin |
+| Account never created | 401 after API is healthy | Set `ARMS_SUPER_ADMIN_PASSWORD` in `backend/.env` and run `npm run ensure-super-admin -- --force` |
+| Missing module tab | Signed in but no tab | Role has no access—request role change from `system_supervisor` or branch `admin` |
 
 ### 14.2 Billing-specific
 
@@ -794,6 +806,7 @@ Mail-related: `ARMS_PUBLIC_APP_URL`, `ARMS_SMTP_*` (password reset only—not in
 | 2.0 | May 2026 | Standalone operator guide; full billing/receipt/warranty chapter; job lifecycle for billing; branch visibility |
 | 2.1 | May 2026 | Four figure captions and screenshot placeholders for final documentation |
 | 2.2 | May 2026 | Workshop QC/complete, billable labor hours, issue parts to job; invoice lines from issued parts + labor; invoice approval; finance CSV exports; executive billing read-only; updated repair-to-payment workflow and troubleshooting |
+| 2.3 | May 2026 | Development accounts (super-admin, branch-admin); sign-in troubleshooting (API unreachable vs invalid credentials) |
 
 ---
 

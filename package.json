@@ -9,6 +9,7 @@
     "migration:revert": "npm run migration:revert --prefix backend",
     "ensure-super-admin": "npm run ensure-super-admin --prefix backend --",
     "ensure-branch-admin": "npm run ensure-branch-admin --prefix backend --",
+    "verify-auth": "npm run test:e2e --prefix backend -- auth-provisioned-accounts.e2e-spec.ts",
     "dev:backend": "npm run start:dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev": "concurrently -n api,web -c blue,green \"cross-env PORT=3000 PORT_AUTO_INCREMENT=false npm run start:dev --prefix backend\" \"cross-env VITE_DEV_PROXY_TARGET=http://127.0.0.1:3000 npm run dev --prefix frontend\"",

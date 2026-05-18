@@ -146,6 +146,22 @@ describe('compliance audit query gate', () => {
   })
 })
 
+describe('system_supervisor vs admin parity', () => {
+  it('grants the same dashboard modules and write actions as branch admin', () => {
+    const adminModules = ALL_MODULES.filter((m) => canAccessModule('admin', m))
+    const superModules = ALL_MODULES.filter((m) =>
+      canAccessModule('system_supervisor', m),
+    )
+    expect(superModules.sort()).toEqual(adminModules.sort())
+
+    const adminActions = ALL_ACTIONS.filter((a) => canPerformAction('admin', a))
+    const superActions = ALL_ACTIONS.filter((a) =>
+      canPerformAction('system_supervisor', a),
+    )
+    expect(superActions.sort()).toEqual(adminActions.sort())
+  })
+})
+
 describe('rbac role validation', () => {
   it('accepts every expected role value', () => {
     for (const role of ALL_ROLES) {

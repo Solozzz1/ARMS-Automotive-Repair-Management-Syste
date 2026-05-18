@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loginArms } from '../arms/authApi'
+import { LOGIN_API_UNREACHABLE_HINT } from '../arms/apiErrors'
+import { ApiStatusBanner } from '../arms/components/ApiStatusBanner'
 import { ARMS_TOKEN_KEY } from '../arms/constants'
 import { decodeJwtSession } from '../arms/armsSession'
 import { showArmsDevAuthNotes } from '../arms/devUi'
+import { useApiHealth } from '../arms/useApiHealth'
 import { Field } from '../arms/ui/Field'
 import { InlineAlert } from '../arms/ui/InlineAlert'
 import { formatZodError } from '../arms/validation/helpers'
@@ -11,10 +14,13 @@ import { loginCredentialsSchema } from '../arms/validation/authForms'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const { apiHealth, base } = useApiHealth()
   const [loginId, setLoginId] = useState(import.meta.env.VITE_ARMS_LOGIN_ID ?? '')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const apiDown = apiHealth === 'error'
+  const apiChecking = apiHealth === 'loading'
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -60,6 +66,10 @@ export default function LoginPage() {
 
       <section className="intake" aria-label="Login form">
         <h2>Credentials</h2>
+        <ApiStatusBanner apiHealth={apiHealth} base={base} />
+        {apiDown ? (
+          <InlineAlert kind="error">{LOGIN_API_UNREACHABLE_HINT}</InlineAlert>
+        ) : null}
         {showArmsDevAuthNotes() ? (
           <details className="auth-dev-details">
             <summary>Local development connection (optional)</summary>
@@ -100,8 +110,8 @@ export default function LoginPage() {
               </Field>
             </div>
             <div className="actions">
-              <button type="submit" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
+              <button type="submit" disabled={busy || apiDown || apiChecking}>
+                {busy ? 'Signing in…' : apiChecking ? 'Checking API…' : 'Sign in'}
               </button>
             </div>
             <p className="hint">
