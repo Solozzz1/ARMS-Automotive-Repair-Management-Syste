@@ -50,6 +50,8 @@ When `ARMS_SUPER_ADMIN_PASSWORD` / `ARMS_BRANCH_ADMIN_PASSWORD` are set (min 8 c
 
 **Verify auth (automated):** `npm run verify-auth` runs E2E tests for JWT login patterns matching super-admin and branch-admin accounts.
 
+**Verify billing and analytics (automated):** `npm run verify-billing` runs E2E tests for invoices, PDF/HTML documents, warranty claims, repair-to-payment flow, and analytics CSV exports.
+
 **After new migrations:** run `npm run migration:run` from the **repo root** (or `cd backend && npm run migration:run`) after pulling new migrations. You can also re-run `npm run bootstrap` on a machine that already has `.env` — the script will skip copying and still apply migrations.
 
 ## Run locally
@@ -88,6 +90,7 @@ URLs: API `http://127.0.0.1:3000` or `http://localhost:3000` when on default por
 | `npm run ensure-super-admin` | Create/update `system_supervisor` login (see `backend/.env` passwords) |
 | `npm run ensure-branch-admin` | Create/update branch `admin` login (see `backend/.env`) |
 | `npm run verify-auth` | E2E: JWT login for provisioned super-admin and branch-admin patterns |
+| `npm run verify-billing` | E2E: billing-warranty, repair-to-payment, analytics-reporting |
 | `npm run dev` | **API + SPA** together (watch + Vite) |
 | `npm run dev:backend` | `backend` watch only |
 | `npm run dev:frontend` | Vite dev server only |

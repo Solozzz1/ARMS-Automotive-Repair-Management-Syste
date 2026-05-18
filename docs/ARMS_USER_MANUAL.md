@@ -1,7 +1,7 @@
 # ARMS User Manual
 
 **Automotive Repair Management System (ARMS)** · CROCO Motors  
-**Document version:** 2.3 · **May 2026**
+**Document version:** 2.4 · **May 2026**
 
 ---
 
@@ -524,6 +524,17 @@ After reviewing the receipt, finance may record formal approval in ARMS:
 
 This does not change line totals; it records that finance signed off the bill. Create the invoice first; you cannot approve before issuance.
 
+### 9.8 Void invoice (correction)
+
+When an invoice was issued in error, finance may void it and re-issue from the same completed job card:
+
+1. Ensure **Invoice id** is set and the detail panel shows status `issued` or `approved`.
+2. Click **Void invoice (correction)** (same roles as approve: finance, finance_approver, admin, system_supervisor).
+3. On success, status becomes `void` (audit event `invoice_voided`).
+4. Use **Create invoice from job** again for the same job card to issue a replacement invoice.
+
+**Restrictions:** void is blocked while a warranty claim on that invoice is `submitted` or `under_review`. You cannot generate a warranty pack for a void invoice. **Load invoice for job** returns only the active (non-void) invoice for a job.
+
 ### 9.9 Step-by-step: generate warranty evidence pack
 
 **Prerequisite:** Invoice exists for the job.
@@ -584,7 +595,7 @@ stateDiagram-v2
 
 **Rejecting** requires a **rejection reason**.
 
-⚠️ The dashboard **Billing & Warranty** panel focuses on invoice and pack generation plus downloads. **Warranty claim** create/transition may be performed through integrated API tools in your deployment; ask your system supervisor if you do not see claim buttons. Approved/rejected claims appear on warranty PDFs when present.
+In the **Billing & Warranty** panel, after a warranty pack exists, users with billing write access see **Warranty claim workflow** buttons (submit, under review, withdraw, approve, reject). **Executive** accounts see claim status read-only when a claim is loaded. Approved/rejected claims appear on warranty PDFs when present.
 
 ### 9.12 Where billing data appears elsewhere
 
@@ -617,7 +628,9 @@ stateDiagram-v2
 
 ### 10.1 Analytics (finance / executives)
 
-Open **Analytics**, set optional **Branch id**, **From**, **To** dates, then:
+**Exports:** Analytics provides **KPI snapshots and finance CSV downloads** only. Customer **invoice PDFs** and **warranty PDFs** are generated under **Billing & Warranty** ([§9.10](#910-downloading-receipt-and-warranty-documents)), not in Analytics.
+
+Open **Analytics** (KPIs load automatically when you open the tab). Set optional **Branch id**, **From**, **To** dates, then:
 
 - **Load KPI snapshot** — cycle time, bay utilisation, stock-out rate, parts billing coverage, invoice turnaround, warranty metrics. Empty or zero values usually mean no jobs/invoices in the selected branch and date range, or the workshop has not yet completed jobs and issued parts.
 - **Load branch comparison** — charts across branches.
@@ -747,7 +760,9 @@ Passwords are set only in `backend/.env` (`ARMS_SUPER_ADMIN_PASSWORD`, `ARMS_BRA
 | Wrong total on receipt | Labor: verify **Billable labor hours** at completion; parts: verify parts were **issued to job** before completion and catalog **unit cost**; then check [§16](#16-appendix-settings-that-affect-billing). Totals are fixed at invoice creation—re-issue only via admin process if job was billed incorrectly |
 | Parts missing on invoice | Parts were not issued to the job before **Mark completed**—issue parts on a new job or adjust process; existing invoice lines are not rebuilt automatically |
 | Cannot download PDF | Check invoice id; ensure billing tab access; try HTML first |
-| Analytics empty or CSV fails | Widen date range; confirm branch id; ensure jobs completed and invoices exist; check signed-in role |
+| Need to void and re-bill | Void invoice (finance), then create invoice from same completed job again |
+| Void blocked | Resolve or withdraw active warranty claim (`submitted` / `under_review`) first |
+| Analytics empty or CSV fails | Widen date range; confirm branch id; ensure jobs completed and invoices exist; check signed-in role; click **Load KPI snapshot** if auto-load failed |
 | “Restricted” in history | Normal for cross-branch viewers; use finance login for totals |
 | Warranty pack fails | Create invoice first; one pack per invoice |
 
@@ -807,7 +822,19 @@ Mail-related: `ARMS_PUBLIC_APP_URL`, `ARMS_SMTP_*` (password reset only—not in
 | 2.1 | May 2026 | Four figure captions and screenshot placeholders for final documentation |
 | 2.2 | May 2026 | Workshop QC/complete, billable labor hours, issue parts to job; invoice lines from issued parts + labor; invoice approval; finance CSV exports; executive billing read-only; updated repair-to-payment workflow and troubleshooting |
 | 2.3 | May 2026 | Development accounts (super-admin, branch-admin); sign-in troubleshooting (API unreachable vs invalid credentials) |
+| 2.4 | May 2026 | Void invoice and re-issue; billing claim UI documented; analytics CSV vs billing PDF clarified |
 
 ---
 
 *This manual describes ARMS as implemented in the CROCO Motors gamu repository. For installation and developer setup, see `README.md`.*
+
+
+
+
+
+
+In backend/.env: set ARMS_SUPER_ADMIN_PASSWORD (min 8 chars) and optionally ARMS_BRANCH_ADMIN_PASSWORD.
+Run npm run bootstrap or npm run ensure-super-admin -- --force.
+Start with npm run dev from the repo root (not frontend-only).
+Sign in with login id super-admin (not the role name system_supervisor).
+Optional smoke check: npm run verify-auth.

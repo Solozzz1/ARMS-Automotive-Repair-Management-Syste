@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { AuditGovernanceService } from '../audit-governance/audit-governance.service';
 import { assertBranchAllowed } from '../auth-access/branch-scope.policy';
 import { AuthContext } from '../auth-access/auth-types';
@@ -106,11 +106,11 @@ export class BillingWarrantyService {
       );
     }
     const existing = await this.invoiceRepository.findOne({
-      where: { jobCardId },
+      where: { jobCardId, status: Not('void') },
     });
     if (existing) {
       throw new ConflictException(
-        `Invoice already exists for job card ${jobCardId}.`,
+        `Invoice already exists for job card ${jobCardId}. Void the existing invoice before re-issuing.`,
       );
     }
 
@@ -253,6 +253,45 @@ export class BillingWarrantyService {
     return this.findInvoice(id, auth);
   }
 
+  async voidInvoice(id: number, auth: AuthContext): Promise<InvoiceEntity> {
+    const inv = await this.findInvoice(id, auth);
+    if (inv.status === 'void') {
+      throw new BadRequestException('Invoice is already void.');
+    }
+    if (inv.status !== 'issued' && inv.status !== 'approved') {
+      throw new BadRequestException(
+        `Cannot void invoice in status ${inv.status}.`,
+      );
+    }
+    const pack = await this.warrantyRepository.findOne({
+      where: { invoiceId: inv.id },
+      relations: ['claims'],
+    });
+    if (pack?.claims?.length) {
+      const blocking = pack.claims.some(
+        (c) => c.status === 'submitted' || c.status === 'under_review',
+      );
+      if (blocking) {
+        throw new BadRequestException(
+          'Cannot void invoice while a warranty claim is submitted or under review. Withdraw or resolve the claim first.',
+        );
+      }
+    }
+    inv.status = 'void';
+    await this.invoiceRepository.save(inv);
+    await this.auditGovernanceService.recordEvent({
+      eventType: 'invoice_voided',
+      actorRole: auth.role,
+      actorId: auth.userId,
+      resource: `billing-warranty/invoices/${inv.id}`,
+      details: JSON.stringify({
+        invoiceNumber: inv.invoiceNumber,
+        jobCardId: inv.jobCardId,
+      }),
+    });
+    return this.findInvoice(id, auth);
+  }
+
   async findInvoice(id: number, auth: AuthContext): Promise<InvoiceEntity> {
     const row = await this.invoiceRepository.findOne({
       where: { id },
@@ -270,8 +309,9 @@ export class BillingWarrantyService {
     auth: AuthContext,
   ): Promise<InvoiceEntity | null> {
     const row = await this.invoiceRepository.findOne({
-      where: { jobCardId },
+      where: { jobCardId, status: Not('void') },
       relations: ['lineItems', 'customer', 'vehicle', 'branch', 'jobCard'],
+      order: { id: 'DESC' },
     });
     if (!row) {
       return null;
@@ -285,6 +325,11 @@ export class BillingWarrantyService {
     auth: AuthContext,
   ): Promise<WarrantyPackageEntity> {
     const invoice = await this.findInvoice(invoiceId, auth);
+    if (invoice.status === 'void') {
+      throw new BadRequestException(
+        'Cannot generate a warranty pack for a void invoice.',
+      );
+    }
     const jobCard = await this.jobCardsService.findOne(invoice.jobCardId, auth);
     if (jobCard.status !== 'completed') {
       throw new BadRequestException(

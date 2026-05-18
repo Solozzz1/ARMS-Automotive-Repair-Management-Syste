@@ -1,3 +1,7 @@
+import {
+  canApproveInvoiceStatus,
+  canVoidInvoiceStatus,
+} from '../billingUi'
 import type { ArmsRole } from '../rbac'
 import type { ArmsAppViewModel } from '../useArmsApp'
 import { Field } from '../ui/Field'
@@ -44,6 +48,10 @@ export function BillingSection({
   const packId = parsePositiveIntId(vm.billingWarrantyPackId)
   const claimId = parsePositiveIntId(vm.warrantyClaimId)
   const claimStatus = vm.warrantyClaimStatus
+  const invoiceStatus = vm.invoiceDetail?.status
+  const approveDisabled = !canApproveInvoiceStatus(invoiceStatus)
+  const voidDisabled = !canVoidInvoiceStatus(invoiceStatus)
+  const generateWarrantyDisabled = invoiceStatus === 'void'
 
   if (!canReadBilling) {
     return (
@@ -119,17 +127,40 @@ export function BillingSection({
               <button type="button" onClick={() => void vm.createInvoiceFromJob()}>
                 Create invoice from job
               </button>
-              <button type="button" onClick={() => void vm.generateWarrantyFromInvoice()}>
+              <button
+                type="button"
+                disabled={generateWarrantyDisabled}
+                onClick={() => void vm.generateWarrantyFromInvoice()}
+              >
                 Generate warranty pack
               </button>
               {canApproveInvoice && (
-                <button type="button" onClick={() => void vm.approveInvoice()}>
-                  Approve invoice (finance)
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={approveDisabled}
+                    onClick={() => void vm.approveInvoice()}
+                  >
+                    Approve invoice (finance)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={voidDisabled}
+                    onClick={() => void vm.voidInvoice()}
+                  >
+                    Void invoice (correction)
+                  </button>
+                </>
               )}
             </>
           )}
         </div>
+        {invoiceStatus === 'void' && (
+          <p className="hint">
+            This invoice is void. Create a new invoice from the same completed job card if billing must be
+            re-issued.
+          </p>
+        )}
         {vm.invoiceDetail && (
           <div className="panel" data-testid="invoice-detail-panel">
             <p>
@@ -201,6 +232,16 @@ export function BillingSection({
           </button>
         </div>
       </fieldset>
+
+      {readOnlyExecutive && claimStatus && (
+        <fieldset data-testid="warranty-claim-readonly">
+          <legend>Warranty claim (read-only)</legend>
+          <p className="hint">
+            Current claim status: <strong>{claimStatus}</strong>
+            {claimId != null ? ` (claim #${claimId})` : ''}
+          </p>
+        </fieldset>
+      )}
 
       {canWrite && canWarrantyClaim && (
         <fieldset data-testid="warranty-claim-workflow">

@@ -719,24 +719,36 @@ function useArmsAppState() {
     }
   }
 
-  const hydrateInvoiceDetail = async (invoiceId: number) => {
+  const hydrateInvoiceDetail = async (invoiceId: number): Promise<boolean> => {
     try {
       const res = await armsFetch(`${base}/api/v1/billing-warranty/invoices/${invoiceId}`, {
         headers: authHeaders,
       })
-      if (!res.ok) return
+      if (!res.ok) {
+        setBillingErr(errorMessageFromApiResponseBody(await res.text()))
+        setInvoiceDetail(null)
+        return false
+      }
       setInvoiceDetail((await res.json()) as InvoiceDetailRow)
-    } catch {
+      return true
+    } catch (e) {
       setInvoiceDetail(null)
+      setBillingErr(e instanceof Error ? e.message : 'Could not load invoice detail')
+      return false
     }
   }
 
-  const hydrateWarrantyClaimFromPack = async (packId: number) => {
+  const hydrateWarrantyClaimFromPack = async (packId: number): Promise<boolean> => {
     try {
       const res = await armsFetch(`${base}/api/v1/billing-warranty/warranty-packs/${packId}`, {
         headers: authHeaders,
       })
-      if (!res.ok) return
+      if (!res.ok) {
+        setBillingErr(errorMessageFromApiResponseBody(await res.text()))
+        setWarrantyClaimId('')
+        setWarrantyClaimStatus(null)
+        return false
+      }
       const pack = (await res.json()) as {
         claims?: Array<{ id: number; status: string }>
       }
@@ -748,9 +760,12 @@ function useArmsAppState() {
         setWarrantyClaimId('')
         setWarrantyClaimStatus(null)
       }
-    } catch {
+      return true
+    } catch (e) {
       setWarrantyClaimId('')
       setWarrantyClaimStatus(null)
+      setBillingErr(e instanceof Error ? e.message : 'Could not load warranty pack')
+      return false
     }
   }
 
@@ -1414,6 +1429,9 @@ function useArmsAppState() {
         return
       }
       setBillingInvoiceId(String(inv.id))
+      setBillingWarrantyPackId('')
+      setWarrantyClaimId('')
+      setWarrantyClaimStatus(null)
       await hydrateInvoiceDetail(inv.id)
       const warRes = await armsFetch(
         `${base}/api/v1/billing-warranty/warranty-packs/by-invoice/${inv.id}`,
@@ -1424,11 +1442,9 @@ function useArmsAppState() {
         if (pack?.id) {
           setBillingWarrantyPackId(String(pack.id))
           await hydrateWarrantyClaimFromPack(pack.id)
-        } else {
-          setBillingWarrantyPackId('')
-          setWarrantyClaimId('')
-          setWarrantyClaimStatus(null)
         }
+      } else if (warRes.status !== 404) {
+        setBillingErr(errorMessageFromApiResponseBody(await warRes.text()))
       }
       setBillingMsg(`Loaded ${inv.invoiceNumber}${inv.status ? ` (${inv.status})` : ''}`)
     } catch (e) {
@@ -1452,9 +1468,43 @@ function useArmsAppState() {
       if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
       const row = (await res.json()) as { invoiceNumber: string; status: string }
       setBillingMsg(`Invoice ${row.invoiceNumber} marked ${row.status}`)
-      await hydrateInvoiceDetail(inv)
+      const ok = await hydrateInvoiceDetail(inv)
+      if (!ok) {
+        setBillingMsg(
+          `Invoice ${row.invoiceNumber} marked ${row.status}. Detail panel could not be refreshed — use Load invoice detail.`,
+        )
+      }
     } catch (e) {
       setBillingErr(e instanceof Error ? e.message : 'Approve invoice failed')
+    }
+  }
+
+  const voidInvoice = async () => {
+    setBillingErr(null)
+    setBillingMsg(null)
+    const inv = parsePositiveIntId(billingInvoiceId)
+    if (inv === null) {
+      setBillingErr('Set a valid invoice id first.')
+      return
+    }
+    const confirmed = window.confirm(
+      'Void this invoice? Use this only for corrections. You can create a new invoice for the same job card after voiding.',
+    )
+    if (!confirmed) return
+    try {
+      const res = await armsFetch(`${base}/api/v1/billing-warranty/invoices/${inv}/void`, {
+        method: 'POST',
+        headers: authHeaders,
+      })
+      if (!res.ok) throw new Error(errorMessageFromApiResponseBody(await res.text()))
+      const row = (await res.json()) as { invoiceNumber: string; status: string }
+      setBillingMsg(`Invoice ${row.invoiceNumber} marked ${row.status}`)
+      setBillingWarrantyPackId('')
+      setWarrantyClaimId('')
+      setWarrantyClaimStatus(null)
+      await hydrateInvoiceDetail(inv)
+    } catch (e) {
+      setBillingErr(e instanceof Error ? e.message : 'Void invoice failed')
     }
   }
 
@@ -1962,6 +2012,7 @@ function useArmsAppState() {
     loadBillingFromJob,
     loadInvoiceDetail,
     approveInvoice,
+    voidInvoice,
     createWarrantyClaim,
     transitionWarrantyClaim,
     loadAnalytics,

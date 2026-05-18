@@ -93,6 +93,27 @@ describe('AnalyticsReporting (e2e)', () => {
     expect(rev.text).toContain('sumTotal');
   });
 
+  it('returns 400 for invalid from on KPI snapshot', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/kpis')
+      .query({ from: 'not-a-date' })
+      .set(auth())
+      .expect(400);
+  });
+
+  it('returns 400 for invalid from on finance CSV exports', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/finance/invoices-register.csv')
+      .query({ from: 'not-a-date' })
+      .set(auth())
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/analytics-reporting/finance/revenue-summary.csv')
+      .query({ from: 'not-a-date' })
+      .set(auth())
+      .expect(400);
+  });
+
   it('returns 400 for invalid from on KPI stream', async () => {
     await app.listen(0);
     const addr = (app.getHttpServer() as Server).address() as

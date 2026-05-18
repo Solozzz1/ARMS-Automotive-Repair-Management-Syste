@@ -23,7 +23,7 @@ export class InvoiceEntity {
   @Column({ name: 'invoice_number', type: 'varchar', length: 32, unique: true })
   invoiceNumber!: string;
 
-  @Column({ name: 'job_card_id', type: 'integer', unique: true })
+  @Column({ name: 'job_card_id', type: 'integer' })
   jobCardId!: number;
 
   @ManyToOne(() => JobCardEntity, { onDelete: 'RESTRICT' })

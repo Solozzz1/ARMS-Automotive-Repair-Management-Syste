@@ -53,6 +53,16 @@ export class BillingWarrantyController {
     return this.billingWarrantyService.approveInvoice(id, req.authContext!);
   }
 
+  @Post('invoices/:id/void')
+  @HttpCode(HttpStatus.OK)
+  @Roles(...INVOICE_APPROVE_ROLES)
+  voidInvoice(
+    @Param('id', ParsePositiveIntPipe) id: number,
+    @Req() req: RequestWithAuth,
+  ) {
+    return this.billingWarrantyService.voidInvoice(id, req.authContext!);
+  }
+
   @Get('invoices/:id')
   @Roles(...BILLING_READ_ROLES)
   getInvoice(

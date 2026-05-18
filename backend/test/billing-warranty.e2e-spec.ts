@@ -350,6 +350,89 @@ describe('BillingWarranty (e2e)', () => {
       .expect(400);
   });
 
+  it('voids invoice and allows re-issue for the same job card', async () => {
+    const jobCardId = await completeJobCard();
+    const finance = auth('finance', 'finance-e2e');
+    const invoiceRes = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobCardId}`)
+      .set(finance)
+      .expect(201);
+    const invoiceId = invoiceRes.body.id as number;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/${invoiceId}/void`)
+      .set(finance)
+      .expect(200);
+
+    const voided = await request(app.getHttpServer())
+      .get(`/api/v1/billing-warranty/invoices/${invoiceId}`)
+      .set(finance)
+      .expect(200);
+    expect(voided.body.status).toBe('void');
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/billing-warranty/invoices/by-job-card/${jobCardId}`)
+      .set(finance)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body?.id ?? null).toBeNull();
+      });
+
+    const reissue = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobCardId}`)
+      .set(finance)
+      .expect(201);
+    expect(reissue.body.id).not.toBe(invoiceId);
+    expect(reissue.body.status).toBe('issued');
+  });
+
+  it('rejects warranty pack for void invoice', async () => {
+    const jobCardId = await completeJobCard();
+    const finance = auth('finance', 'finance-e2e');
+    const invoiceRes = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobCardId}`)
+      .set(finance)
+      .expect(201);
+    const invoiceId = invoiceRes.body.id as number;
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/${invoiceId}/void`)
+      .set(finance)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-packs/from-invoice/${invoiceId}`)
+      .set(finance)
+      .expect(400);
+  });
+
+  it('blocks void when warranty claim is under review', async () => {
+    const jobCardId = await completeJobCard();
+    const finance = auth('finance', 'finance-e2e');
+    const invoiceRes = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobCardId}`)
+      .set(finance)
+      .expect(201);
+    const invoiceId = invoiceRes.body.id as number;
+    const war = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-packs/from-invoice/${invoiceId}`)
+      .set(finance)
+      .expect(201);
+    const claimRes = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/warranty-packs/${war.body.id}/claims`)
+      .set(finance)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/billing-warranty/warranty-claims/${claimRes.body.id}/transition`,
+      )
+      .set(finance)
+      .send({ toStatus: 'under_review' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/${invoiceId}/void`)
+      .set(finance)
+      .expect(400);
+  });
+
   it('rejects invoice when job is not completed', async () => {
     const customer = await request(app.getHttpServer())
       .post('/api/v1/customers')

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   Bar,
   BarChart,
@@ -32,6 +33,13 @@ const chartTooltipStyle = {
 }
 
 export function AnalyticsSection({ vm }: Props) {
+  const initialLoadDone = useRef(false)
+  useEffect(() => {
+    if (initialLoadDone.current) return
+    initialLoadDone.current = true
+    void vm.loadAnalytics({ silent: true })
+  }, [vm.loadAnalytics])
+
   const branchChartData = vm.analyticsBranches.map((b) => ({
     name: b.branchCode,
     cycle: b.kpis.meanRepairCycleTimeMinutes,
