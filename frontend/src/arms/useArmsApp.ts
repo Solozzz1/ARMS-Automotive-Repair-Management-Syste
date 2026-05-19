@@ -1262,10 +1262,27 @@ function useArmsAppState() {
     setBillingMsg(null)
     const jc = parsePositiveIntId(jobCardId)
     if (jc === null) {
-      setBillingErr('Set a completed job card id (from job cards section).')
+      setBillingErr(
+        'Enter the numeric job card id from Job Cards & Workshop (not the card number like ARMS-JC-000001).',
+      )
+      return
+    }
+    if (!canUseAuthenticatedApi) {
+      setBillingErr('Sign in again — billing actions need a valid session or API credentials.')
       return
     }
     try {
+      const jobRes = await armsFetch(`${base}/api/v1/job-cards/${jc}`, { headers: authHeaders })
+      if (!jobRes.ok) {
+        throw new Error(errorMessageFromApiResponseBody(await jobRes.text()))
+      }
+      const job = (await jobRes.json()) as { status?: string }
+      if (job.status !== 'completed') {
+        setBillingErr(
+          `Job card #${jc} is "${job.status ?? 'unknown'}". Mark it completed in Job Cards & Workshop before billing.`,
+        )
+        return
+      }
       const res = await armsFetch(`${base}/api/v1/billing-warranty/invoices/from-job-card/${jc}`, {
         method: 'POST',
         headers: authHeaders,

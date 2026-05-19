@@ -25,6 +25,12 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** Unique placeholder until `ARMS-INV-{id}` is assigned (column is varchar(32) UNIQUE). */
+function provisionalInvoiceNumber(jobCardId: number): string {
+  const token = `${jobCardId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return `TMP-${token}`.slice(0, 32);
+}
+
 function escapeHtml(value: unknown): string {
   let s: string;
   if (value == null) {
@@ -154,6 +160,9 @@ export class BillingWarrantyService {
         continue;
       }
       const part = issue.part;
+      if (!part) {
+        continue;
+      }
       const unitCost = parseFloat(String(part.unitCost));
       const unitSell = roundMoney(
         (Number.isFinite(unitCost) ? unitCost : 0) * (1 + markupPct / 100),
@@ -174,7 +183,7 @@ export class BillingWarrantyService {
     const total = roundMoney(subtotal + taxAmount);
 
     let invoice = this.invoiceRepository.create({
-      invoiceNumber: 'pending',
+      invoiceNumber: provisionalInvoiceNumber(jobCard.id),
       jobCardId: jobCard.id,
       customerId: jobCard.customerId,
       vehicleId: jobCard.vehicleId,

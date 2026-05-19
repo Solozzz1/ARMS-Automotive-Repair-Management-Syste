@@ -102,6 +102,23 @@ describe('BillingWarranty (e2e)', () => {
     expect(parsed.checklist.length).toBeGreaterThan(0);
   });
 
+  it('issues distinct invoice numbers for multiple completed jobs', async () => {
+    const jobA = await completeJobCard();
+    const jobB = await completeJobCard();
+    const invA = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobA}`)
+      .set(auth('finance', 'finance-e2e'))
+      .expect(201);
+    const invB = await request(app.getHttpServer())
+      .post(`/api/v1/billing-warranty/invoices/from-job-card/${jobB}`)
+      .set(auth('finance', 'finance-e2e'))
+      .expect(201);
+    expect(invA.body.invoiceNumber).toMatch(/^ARMS-INV-/);
+    expect(invB.body.invoiceNumber).toMatch(/^ARMS-INV-/);
+    expect(invA.body.invoiceNumber).not.toBe(invB.body.invoiceNumber);
+    expect(invA.body.id).not.toBe(invB.body.id);
+  });
+
   it('approves an issued invoice for finance roles', async () => {
     const jobCardId = await completeJobCard();
     const invoiceRes = await request(app.getHttpServer())
