@@ -1,15 +1,39 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
+  --text: #4b526d;
+  --text-h: #081442;
   --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+  --border: #e6e8ef;
+  --code-bg: #f7f8fb;
+  --accent: #e31b2f;
+  --accent-bg: rgba(227, 27, 47, 0.08);
+  --accent-border: rgba(227, 27, 47, 0.42);
+  --social-bg: rgba(8, 20, 66, 0.04);
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-strong: #ffffff;
+  --surface-muted: #f7f8fb;
+  --surface-glass: rgba(255, 255, 255, 0.82);
+  --dashboard-bg:
+    radial-gradient(circle at top left, rgba(227, 27, 47, 0.08), transparent 26rem),
+    radial-gradient(circle at 85% 10%, rgba(8, 20, 66, 0.08), transparent 30rem),
+    linear-gradient(180deg, #ffffff 0%, #fbfcff 52%, #ffffff 100%);
+  --dashboard-hero:
+    linear-gradient(135deg, #07113c 0%, #101f5f 58%, #e31b2f 100%);
+  --dashboard-card-shadow:
+    0 24px 70px rgba(8, 20, 66, 0.12), 0 10px 24px rgba(8, 20, 66, 0.08);
+  --dashboard-soft-shadow: 0 14px 36px rgba(8, 20, 66, 0.1);
+  --chart-cycle: #081442;
+  --chart-bay: #e31b2f;
+  --chart-stock: #24306b;
+  --chart-parts: #b51224;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --focus: rgba(227, 27, 47, 0.32);
+  --danger: #b51224;
+  --success: #081442;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -32,17 +56,38 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
+    --text: #c8ccda;
+    --text-h: #ffffff;
+    --bg: #07113c;
+    --border: rgba(255, 255, 255, 0.14);
+    --code-bg: #101f5f;
+    --accent: #ff3347;
+    --accent-bg: rgba(227, 27, 47, 0.16);
+    --accent-border: rgba(227, 27, 47, 0.58);
+    --social-bg: rgba(255, 255, 255, 0.08);
+    --surface: rgba(8, 20, 66, 0.9);
+    --surface-strong: #0b1644;
+    --surface-muted: #101f5f;
+    --surface-glass: rgba(8, 20, 66, 0.78);
+    --dashboard-bg:
+      radial-gradient(circle at top left, rgba(227, 27, 47, 0.16), transparent 28rem),
+      radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.08), transparent 28rem),
+      linear-gradient(180deg, #07113c 0%, #081442 52%, #07113c 100%);
+    --dashboard-hero:
+      linear-gradient(135deg, #060d33 0%, #101f5f 58%, #b51224 100%);
+    --dashboard-card-shadow:
+      0 24px 72px rgba(0, 0, 0, 0.38), 0 10px 28px rgba(0, 0, 0, 0.28);
+    --dashboard-soft-shadow: 0 16px 42px rgba(0, 0, 0, 0.28);
+    --chart-cycle: #ffffff;
+    --chart-bay: #ff3347;
+    --chart-stock: #c8ccda;
+    --chart-parts: #e31b2f;
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+
+    --focus: rgba(227, 27, 47, 0.45);
+    --danger: #ff6b78;
+    --success: #ffffff;
   }
 
   #social .button-icon {
@@ -64,6 +109,8 @@
 
 body {
   margin: 0;
+  min-width: 320px;
+  background: var(--dashboard-bg);
 }
 
 h1,

@@ -1,0 +1,154 @@
+/**
+ * Ensures a branch `admin` account exists in `arms_users` (elevated staff role).
+ * Use `ensure-super-admin` for platform `system_supervisor`; this script is for
+ * day-to-day branch administrator login (staff directory, branch-scoped ops).
+ *
+ * Usage: `npm run ensure-branch-admin` (from backend/) or monorepo root script.
+ * `--force` resets password and enforces role `admin` + active.
+ *
+ * Env: ARMS_BRANCH_ADMIN_LOGIN_ID, ARMS_BRANCH_ADMIN_PASSWORD (min 8),
+ * ARMS_BRANCH_ADMIN_BRANCH_ID (default 1), optional ARMS_BRANCH_ADMIN_PASSWORD_RESET_EMAIL.
+ */
+import 'reflect-metadata';
+import * as bcrypt from 'bcrypt';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { ArmsUserEntity } from '../src/auth-access/entities/arms-user.entity';
+import { loadBackendEnvFiles } from '../src/database/load-backend-env';
+import {
+  resolveBackendPackageRoot,
+  resolveSqlitePathForBackend,
+} from '../src/database/resolve-sqlite-path';
+
+const backendRoot = resolveBackendPackageRoot(__dirname);
+loadBackendEnvFiles(backendRoot);
+
+const force = process.argv.includes('--force');
+
+function resolveSqlitePath(): string {
+  const env = (process.env.NODE_ENV ?? 'development').toLowerCase();
+  return resolveSqlitePathForBackend(process.env.SQLITE_PATH, env, backendRoot);
+}
+
+function parseBranchId(): number {
+  const raw = process.env.ARMS_BRANCH_ADMIN_BRANCH_ID ?? '1';
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1) {
+    throw new Error('ARMS_BRANCH_ADMIN_BRANCH_ID must be a positive integer.');
+  }
+  return n;
+}
+
+async function safeDestroy(ds: DataSource): Promise<void> {
+  if (!ds.isInitialized) {
+    return;
+  }
+  try {
+    await ds.destroy();
+  } catch {
+    /* sql.js + Windows */
+  }
+}
+
+async function main(): Promise<void> {
+  const loginId = (
+    process.env.ARMS_BRANCH_ADMIN_LOGIN_ID ?? 'branch-admin'
+  ).trim();
+  if (!loginId) {
+    throw new Error('ARMS_BRANCH_ADMIN_LOGIN_ID must be non-empty when set.');
+  }
+
+  const password = process.env.ARMS_BRANCH_ADMIN_PASSWORD?.trim();
+  if (!password || password.length < 8) {
+    throw new Error(
+      'Set ARMS_BRANCH_ADMIN_PASSWORD in backend/.env (or env) — minimum 8 characters.',
+    );
+  }
+
+  const passwordResetEmail =
+    process.env.ARMS_BRANCH_ADMIN_PASSWORD_RESET_EMAIL?.trim() || null;
+
+  const branchId = parseBranchId();
+  const location = resolveSqlitePath();
+
+  const ds = new DataSource({
+    type: 'sqljs',
+    location,
+    autoSave: true,
+    synchronize: false,
+    logging: false,
+    entities: [ArmsUserEntity],
+    migrations: [
+      join(backendRoot, 'src', 'database', 'migrations', '*.{ts,js}'),
+    ],
+  });
+
+  await ds.initialize();
+  try {
+    const pending = await ds.showMigrations();
+    if (pending) {
+      console.log('Applying pending database migrations…');
+    }
+    await ds.runMigrations();
+
+    const rows = await ds.query<Array<{ cnt: number | string }>>(
+      'SELECT COUNT(*) as cnt FROM branches WHERE id = ?',
+      [branchId],
+    );
+    const cntRaw = rows[0]?.cnt;
+    const cnt =
+      typeof cntRaw === 'number' ? cntRaw : parseInt(String(cntRaw ?? '0'), 10);
+    if (!Number.isFinite(cnt) || cnt < 1) {
+      throw new Error(
+        `No branch with id=${branchId}. Set ARMS_BRANCH_ADMIN_BRANCH_ID to an existing branch (HQ is usually 1).`,
+      );
+    }
+
+    const repo = ds.getRepository(ArmsUserEntity);
+    const existing = await repo.findOne({ where: { loginId } });
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    if (existing) {
+      if (!force) {
+        console.log(
+          `User "${loginId}" already exists. Run with --force to reset password and enforce role admin + active.`,
+        );
+        return;
+      }
+      existing.passwordHash = passwordHash;
+      existing.role = 'admin';
+      existing.branchId = branchId;
+      existing.active = true;
+      if (passwordResetEmail !== null) {
+        existing.passwordResetEmail = passwordResetEmail;
+      }
+      await repo.save(existing);
+
+      console.log(
+        `Updated branch admin "${loginId}" (admin, branch ${branchId}).`,
+      );
+    } else {
+      await repo.save(
+        repo.create({
+          loginId,
+          passwordHash,
+          role: 'admin',
+          branchId,
+          active: true,
+          passwordResetEmail,
+        }),
+      );
+
+      console.log(
+        `Created branch admin "${loginId}" (admin, branch ${branchId}).`,
+      );
+    }
+  } finally {
+    await safeDestroy(ds);
+  }
+}
+
+void main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+});
